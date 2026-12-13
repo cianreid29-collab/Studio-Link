@@ -19,4 +19,7 @@ for (const [name, width] of [
   const png = new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render().asPng()
   writeFileSync('dist/brand/' + name + '.png', png)
 }
+import { cpSync } from 'node:fs'
+cpSync('mobile', 'dist/mobile', { recursive: true })
+cpSync('dist/brand/app-icon-soft-glass.png', 'dist/mobile/icon.png')
 await import('./notices.mjs')

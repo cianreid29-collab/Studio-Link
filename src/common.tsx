@@ -22,7 +22,7 @@ declare global {
   }
 }
 export const native = window.studio
-export type ModalId = 'audio' | 'settings' | 'invite' | 'leave' | 'screens' | 'remove' | null
+export type ModalId = 'mobile' | 'audio' | 'settings' | 'invite' | 'leave' | 'screens' | 'remove' | null
 type Tools = {
   s: State
   demo: boolean

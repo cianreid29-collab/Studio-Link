@@ -25,7 +25,8 @@
     "pack:teacher:mac": "npm run build && node scripts/pack.mjs darwin teacher",
     "pack:teacher:win": "npm run build && node scripts/pack.mjs win32 teacher",
     "pack:student:win": "npm run build && node scripts/pack.mjs win32 student",
-    "test:packages": "node tests/packages.mjs"
+    "test:packages": "node tests/packages.mjs",
+    "test:mobile": "node tests/mobile.mjs"
   },
   "dependencies": {
     "selfsigned": "5.5.0",

@@ -21,7 +21,7 @@ import {
   Plus,
   Radio,
   Search,
-  ShieldCheck,
+  TabletSmartphone,
   SlidersHorizontal,
   Square,
   Unplug,
@@ -246,7 +246,7 @@ function Mixer({ p }: { p: Station }) {
   )
 }
 function Detail({ p }: { p: Station }) {
-  const { act, demo, modal } = useStudio()
+  const { s, act, demo, modal } = useStudio()
   const [large, expand] = useState(false)
   const [zoom, setZoom] = useState(1)
   const viewport = useRef<HTMLDivElement>(null)
@@ -289,6 +289,12 @@ function Detail({ p }: { p: Station }) {
           {demo ? <span className="tag demo">Démo</span> : <code>{p.ip}</code>}
         </div>
         <div className="row">
+          {!demo && s.mobile && (
+            <button className="btn" onClick={() => modal('mobile')}>
+              <TabletSmartphone />
+              Mobiles · {s.mobile.count}
+            </button>
+          )}
           <HelpButton item={p} />
           <button className="btn" onClick={() => modal('audio')}>
             <Headphones />
@@ -419,6 +425,12 @@ function Side({ help, filter }: { help: boolean; filter: (b: boolean) => void })
         </button>
         <hr />
         <small>Outils</small>
+        {!demo && (
+          <button className="nav" onClick={() => modal('mobile')}>
+            <TabletSmartphone />
+            {s.mobile ? 'Mobiles · ' + s.mobile.count : 'Tablette et téléphone'}
+          </button>
+        )}
         <button className="nav" onClick={() => modal('audio')}>
           <Headphones />
           Link Audio

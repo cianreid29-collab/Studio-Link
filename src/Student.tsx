@@ -44,6 +44,7 @@ export function Student({ choose }: { choose: (items: DisplayOption[]) => void }
             <p className="row">
               <Dot />
               Connecté au professeur <code>{s.ip}</code>
+              {!!s.mobileCount && <span> + {s.mobileCount} appareil(s) mobile(s)</span>}
             </p>
           </div>
           <div className="row">

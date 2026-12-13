@@ -13,6 +13,7 @@ export function resolveRole(packaged: boolean, metadata: unknown, argv: string[]
 const permissions: Record<Action['type'], Role | 'both'> = {
   refresh: 'both',
   support: 'both',
+  mobile: 'teacher',
   decline: 'student',
   picker: 'student',
   expand: 'student',

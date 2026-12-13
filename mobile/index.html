@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f14" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    <link rel="stylesheet" href="/mobile.css" />
+    <title>Studio Link</title>
+  </head>
+  <body>
+    <header>
+      <img width="42" height="42" src="/icon.png" alt="" /><b>Studio Link</b
+      ><button hidden id="exit">Quitter</button>
+    </header>
+    <main>
+      <form>
+        <small>ESPACE PROFESSEUR</small>
+        <h1>Rejoindre ma salle</h1>
+        <label for="code">Code mobile affiché sur le poste professeur</label>
+        <input
+          id="code"
+          type="text"
+          required
+          autocapitalize="characters"
+          autocomplete="off"
+          spellcheck="false"
+          maxlength="24"
+          placeholder="XXXX-XXXX-XXXX-XXXX"
+        />
+        <button class="primary">Se connecter</button>
+      </form>
+      <p role="status" id="status"></p>
+      <section hidden id="room">
+        <small id="access"></small>
+        <h1 id="title"></h1>
+        <nav></nav>
+        <section hidden id="station">
+          <div class="row">
+            <h2></h2>
+            <button hidden id="ack">Accuser réception</button>
+          </div>
+          <div class="screen">
+            <img hidden id="image" alt="Écran partagé en direct" /><span id="blank">Écran non partagé</span>
+          </div>
+          <p id="rights"></p>
+          <div id="tracks"></div>
+        </section>
+      </section>
+    </main>
+    <script src="/mobile.js"></script>
+  </body>
+</html>

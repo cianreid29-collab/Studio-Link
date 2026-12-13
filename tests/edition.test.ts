@@ -20,12 +20,26 @@ test('Un lancement des sources exige exactement une édition reconnue', () => {
 
 test('Le rafraîchissement, l’oubli des associations et la sortie sont communs aux deux éditions', () => {
   for (const role of ['student', 'teacher'] as const) {
-    for (const command of ['leave', 'unpair', 'refresh'] as const) assert.ok(canAct(role, command))
-    for (const command of ['host', 'volume', 'seen', 'rotate', 'decide', 'remove', 'focus'] as const) {
+    for (const command of ['leave', 'unpair', 'support', 'refresh'] as const)
+      assert.ok(canAct(role, command))
+    for (const command of [
+      'host',
+      'volume',
+      'requestSupport',
+      'mobile',
+      'seen',
+      'rotate',
+      'decide',
+      'remove',
+      'focus',
+    ] as const) {
       assert.equal(canAct(role, command), role === 'teacher')
     }
     for (const command of [
       'help',
+      'decline',
+      'expand',
+      'picker',
       'screens',
       'write',
       'install',

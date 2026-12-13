@@ -59,7 +59,7 @@ async function prepareApp() {
         if (stat.isSymbolicLink()) throw new Error('Lien inattendu dans ' + path)
         if (stat.isDirectory()) return !['test', 'tests', 'examples', 'src'].includes(name)
         if (dir === 'dist') {
-          return /^(NOTICES\.txt|(?:electron|shared)\/.+\.[cm]?js|brand\/.+\.png|ui\/.+\.(?:html|css|js|woff2|svg|png))$/i.test(
+          return /^(NOTICES\.txt|(?:electron|shared)\/.+\.[cm]?js|brand\/.+\.png|mobile\/.+\.(?:html|css|js|png|json)|ui\/.+\.(?:html|css|js|woff2|svg|png))$/i.test(
             relative(dir, path).replaceAll('\\', '/'),
           )
         }

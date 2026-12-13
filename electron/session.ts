@@ -97,6 +97,13 @@ export class Session {
     this.state = { ...this.state, ...patch }
     this.emit(this.state)
   }
+  mobileCount(count: number) {
+    if (this.state.phase === 'hosting') {
+      if (count !== (this.state.mobileCount ?? 0))
+        for (const peer of this.peers.values()) peer.send({ type: 'mobileCount', count })
+      this.update({ mobileCount: count })
+    }
+  }
   notice(notice: string) {
     this.update({ notice, noticeId: ++this.noticeId })
   }
@@ -196,6 +203,7 @@ export class Session {
           onOpen: (peer) => {
             if (!current()) return peer.close()
             this.peers.set(peer.id, peer)
+            if (this.state.mobileCount) peer.send({ type: 'mobileCount', count: this.state.mobileCount })
             if (mode === 'setup') this.offered.add(peer.id)
             peer.send({
               type: 'remaining',
@@ -360,6 +368,8 @@ export class Session {
       }
       // Un pair distant ne peut jamais prolonger la séance locale.
       if (m.ms < this.state.expires - Date.now()) this.update({ expires: this.startClock(m.ms) })
+    } else if (m.type === 'mobileCount') {
+      this.update({ mobileCount: m.count })
     } else if (m.type === 'requestSupport') {
       if (!this.state.assistance) {
         this.update({ assistance: 'requested' })

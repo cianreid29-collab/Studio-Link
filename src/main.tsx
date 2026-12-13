@@ -23,6 +23,7 @@ import '../design/tokens.css'
 import './style.css'
 
 const titles = {
+  mobile: 'Tablette et téléphone',
   audio: 'Écouter avec Link Audio',
   settings: 'Réglages du poste',
   invite: 'Inviter un poste',
@@ -108,6 +109,9 @@ function Indicator() {
                           ? 'Demande vue'
                           : 'Options pour Studio Link'}
             {asked && active && <small>Demande de contrôle</small>}
+            {!!s.mobileCount && !(asked && active) && (
+              <small>Prof · {s.mobileCount} mobile(s) relié(s)</small>
+            )}
           </strong>
           <ChevronUp />
         </button>
@@ -267,7 +271,55 @@ function App() {
         </Dialog>
       ) : box ? (
         <Dialog key={box} title={box === 'leave' && demo ? 'Quitter la démo ?' : titles[box]} close={end}>
-          {box === 'audio' ? (
+          {box === 'mobile' ? (
+            <>
+              <p className="dialog-intro">
+                Réservé au professeur. Prévenez les élèves avant de consulter leurs partages sur vos
+                appareils. Le certificat HTTPS du collège doit être installé sur le poste professeur.
+              </p>
+              <p>
+                Consultation pour voir les écrans et pistes partagés. Commandes pour sélectionner le poste
+                sur le bureau, accuser réception et régler les volumes autorisés.
+              </p>
+              {s.mobile && (
+                <div className="info">
+                  <div>
+                    <strong>{s.mobile.origin}</strong>
+                    <p>{s.mobile.count} appareil(s) associé(s) sur 2</p>
+                    {s.mobile.invite && (
+                      <>
+                        <code>{s.mobile.invite.code}</code>
+                        <p>
+                          {s.mobile.invite.access === 'view' ? 'Consultation' : 'Commandes'} · Code privé à
+                          usage unique, valable deux minutes.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+              <div className="row end wrap">
+                {s.mobile && (
+                  <button className="btn danger" onClick={() => act({ type: 'mobile', access: 'off' })}>
+                    Couper les accès
+                  </button>
+                )}
+                {(s.mobile?.count ?? 0) < 2 && (
+                  <>
+                    <button className="btn" onClick={() => act({ type: 'mobile', access: 'view' })}>
+                      Code consultation
+                    </button>
+                    <button
+                      className="btn primary"
+                      onClick={() => act({ type: 'mobile', access: 'touch' })}
+                    >
+                      Code commandes
+                    </button>
+                  </>
+                )}
+              </div>
+            </>
+          ) : box === 'audio' ? (
             <AudioGuide />
           ) : box === 'settings' ? (
             <Settings />

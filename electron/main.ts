@@ -1,3 +1,4 @@
+import { openMobile } from './mobile.js'
 import { listen, rosterSchema } from './classroom.js'
 import { renameSync } from 'node:fs'
 import {
@@ -61,7 +62,10 @@ let lastFrame = 0
 let gear = false
 let installBusy = false
 let revocation = 0
+let mobile: Awaited<ReturnType<typeof openMobile>> | undefined
+let startingMobile = false
 const runtime = new Session(render, (frame) => {
+  mobile?.frame(frame)
   if (alive(win)) win.webContents.send('image', frame)
 })
 function alive(w: BrowserWindow | undefined): w is BrowserWindow {
@@ -127,6 +131,12 @@ function positionBar() {
   bar.setBounds({ x: area.x + area.width - 320, y: area.y + area.height - height - 12, width: 308, height })
 }
 function render(s: State) {
+  if (mobile) {
+    if (s.phase !== 'hosting') {
+      mobile.close()
+      mobile = undefined
+    } else mobile.sync()
+  }
   if (s.phase !== 'connected') {
     choices = []
     permit = undefined
@@ -135,7 +145,7 @@ function render(s: State) {
     // Une séance avec capture doit rester active même si l’élève réduit sa fenêtre.
     if (student && win.webContents.getBackgroundThrottling() === s.screen)
       win.webContents.setBackgroundThrottling(!s.screen)
-    win.webContents.send('state', s)
+    win.webContents.send('state', mobile ? { ...s, mobile: mobile.info() } : s)
   }
   if (student && s.phase === 'connected' && !announced) {
     announced = true
@@ -149,6 +159,7 @@ function render(s: State) {
     bar.webContents.send('state', {
       ...emptyState,
       expanded,
+      mobileCount: s.mobileCount,
       phase: s.phase,
       assistance: s.assistance,
       help: s.help,
@@ -413,6 +424,41 @@ function wire() {
         case 'support':
           await support()
           break
+        case 'mobile': {
+          if (startingMobile || runtime.state.phase !== 'hosting') throw new Error('Salle indisponible.')
+          if (a.access === 'off') {
+            mobile?.close()
+            mobile = undefined
+            runtime.mobileCount(0)
+            break
+          }
+          if (!mobile) {
+            startingMobile = true
+            try {
+              const opened = await openMobile(
+                join(root, 'dist', 'mobile'),
+                readFileSync(join(profile, 'mobile.crt')),
+                readFileSync(join(profile, 'mobile.key')),
+                () => runtime.state,
+                (a) => runtime.act(a),
+                () => runtime.mobileCount(mobile?.info().count ?? 0),
+              )
+              if (expired()) {
+                opened.close()
+                break
+              }
+              mobile = opened
+            } catch {
+              throw new Error(
+                'Vérifiez le certificat mobile.crt, la clé mobile.key et le port 47383 avec le service informatique.',
+              )
+            } finally {
+              startingMobile = false
+            }
+          }
+          mobile.issue(a.access)
+          break
+        }
         case 'quickInstall':
           await install(true)
           break

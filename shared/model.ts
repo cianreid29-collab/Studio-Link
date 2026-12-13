@@ -56,6 +56,7 @@ export const teacherMessage = z.discriminatedUnion('type', [
     ms: z.number().int().min(1).max(5_400_000),
   }),
   z.strictObject({ type: z.literal('seen') }),
+  z.strictObject({ type: z.literal('mobileCount'), count: z.number().int().min(0).max(2) }),
   z.strictObject({ type: z.literal('requestSupport') }),
   z.strictObject({ type: z.literal('focus'), enabled: flag }),
   z.strictObject({ type: z.literal('volume'), ...volume, grant, request: grant }),
@@ -65,6 +66,7 @@ const action = <T extends string>(type: T) => z.strictObject({ type: z.literal(t
 export const actionSchema = z.discriminatedUnion('type', [
   action('refresh'),
   action('support'),
+  z.strictObject({ type: z.literal('mobile'), access: z.enum(['view', 'touch', 'off']) }),
   action('decline'),
   action('picker'),
   z.strictObject({ type: z.literal('expand'), enabled: flag }),
@@ -118,7 +120,13 @@ export interface Station extends Identity {
   data: Live | null
 }
 export interface State {
+  mobileCount?: number
   assistance?: Station['assistance']
+  mobile?: {
+    origin: string
+    count: number
+    invite?: { code: string; access: 'view' | 'touch'; until: number }
+  }
   expanded?: boolean
   paired?: string[]
   available?: boolean

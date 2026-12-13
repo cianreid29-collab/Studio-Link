@@ -210,7 +210,7 @@ if (!process.send) {
     await denied(pupil, [{ type: 'rotate' }])
     const bar = apps[1].windows().find((w) => w !== pupil)
     await click(bar, 'Options pour Studio Link')
-    await click(bar, 'Demander de l’aide')
+    await bar.getByText('Demander de l’aide', { exact: true }).click()
     await prof.locator('.station.raised').click()
     await click(prof, 'Accuser réception')
     await pupil.getByText('Le professeur a vu votre demande').waitFor()

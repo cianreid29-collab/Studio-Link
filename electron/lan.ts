@@ -67,7 +67,7 @@ function checkAddress(host: string, port: number, serving: boolean) {
 
 // Exactly 32 symbols. Each byte contributes five independent random bits.
 const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
-function newCode() {
+export function newCode() {
   const groups = Array.from({ length: 4 }, () =>
     Array.from(randomBytes(4), (n) => alphabet[n & 31]).join(''),
   )
