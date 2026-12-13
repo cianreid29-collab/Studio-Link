@@ -320,7 +320,9 @@ function channel(socket: TLSSocket, ip: string, events: Events, side: Client | H
         const length = header.readUInt32BE(1)
         if (!allowed(header[0]!, length)) return finish(invalid)
         if (length) {
-          buffer = Buffer.allocUnsafe(length)
+          // A JPEG can cross the Electron IPC boundary. Give even a thumbnail
+          // a private backing store, never a slice of the process buffer pool.
+          buffer = header[0] === kinds.image ? Buffer.allocUnsafeSlow(length) : Buffer.allocUnsafe(length)
           continue
         }
       }

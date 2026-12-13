@@ -136,11 +136,13 @@ test('rejet des trames prématurées, surdimensionnées ou invalides', options, 
   }
 })
 
-test('trames groupées et fragmentées, refus explicite et annulation avant reconnexion', options, async t => {
+test('trames groupées et fragmentées, refus explicite et reconnexion sans rejeu', options, async t => {
   const received = next<Live>()
+  const reconnected = next<Live>()
+  const refreshed = { ...snapshot, tracks: [{ ...snapshot.tracks[0]!, id: 'b'.repeat(16) }] }
   const closed = next<string>()
   const dropped = next<void>()
-  const messages: object[] = []
+  const messages: Array<{ type: string, id: string, value: number, seq: number, at: number }> = []
   let attempts = 0
   const port = await fixture(t, socket => {
     attempts++
@@ -150,18 +152,24 @@ test('trames groupées et fragmentées, refus explicite et annulation avant reco
       if (command.type === 'auth') {
         const proof = createHmac('sha256', Buffer.from(key, 'hex'))
           .update(['server', hello.nonce, command.nonce].join(':')).digest('hex')
-        const frames = Buffer.from(line({ type: 'ready', proof }) + line({ type: 'snapshot', data: snapshot }))
+        const data = attempts === 1 ? snapshot : refreshed
+        const frames = Buffer.from(line({ type: 'ready', proof }) + line({ type: 'snapshot', data }))
         const split = frames.indexOf('É') + 1
         socket.write(frames.subarray(0, split))
         setTimeout(() => socket.write(frames.subarray(split)), 15)
       } else if (command.type === 'volume') {
         messages.push(command)
         if (messages.length === 1) socket.write(line({ type: 'result', seq: 1, ok: false, error: 'locked' }))
-        else socket.end()
+        else if (messages.length === 2) socket.end()
+        else socket.write(line({ type: 'result', seq: command.seq, ok: true }))
       }
     })
   })
-  const client = new LiveBridge(key, data => data ? received.resolve(data) : dropped.resolve(), closed.resolve, port)
+  const client = new LiveBridge(key, data => {
+    if (!data) dropped.resolve()
+    else if (attempts === 1) received.resolve(data)
+    else reconnected.resolve(data)
+  }, closed.resolve, port)
   t.after(() => client.stop())
   client.start()
   client.start()
@@ -174,9 +182,15 @@ test('trames groupées et fragmentées, refus explicite et annulation avant reco
   await assert.rejects(client.volume('0123456789abcdef', 0.3), /interrompue/)
   await Promise.all([closed.promise, dropped.promise])
   await assert.rejects(client.volume('0123456789abcdef', 0.5))
+  assert.deepEqual(await reconnected.promise, refreshed)
+  await assert.rejects(client.volume('0123456789abcdef', 0.5), /verrouillé/)
+  await client.volume('b'.repeat(16), 0.6)
   client.stop()
-  assert.equal(attempts, 1)
-  assert.equal(messages.length, 2)
+  assert.equal(attempts, 2)
+  assert.equal(messages.length, 3)
+  const { at, ...command } = messages[2]!
+  assert.ok(Number.isSafeInteger(at))
+  assert.deepEqual(command, { type: 'volume', id: 'b'.repeat(16), value: 0.6, seq: 1 })
 })
 
 test('interopérabilité TCP avec le serveur Python réel sur une session Live factice', options, async t => {

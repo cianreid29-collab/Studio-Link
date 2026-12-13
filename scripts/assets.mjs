@@ -10,3 +10,4 @@ for(const [name,width] of [['app-icon-soft-glass',256],...['idle','sharing','rea
   const png=new Resvg(svg,{fitTo:{mode:'width',value:width}}).render().asPng();
   writeFileSync('dist/brand/'+name+'.png',png);
 }
+await import('./notices.mjs');

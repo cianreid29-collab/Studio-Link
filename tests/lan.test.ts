@@ -78,7 +78,7 @@ test('LAN limité aux IPv4 privées et à la boucle locale explicite', options, 
     assert.throws(() => joinRoom(host, room.code, 'PC', callbacks(), port), /Port/)
 })
 
-test('ancien code refusé, aucun nom envoyé, aucune rotation en cas d’échec', options, async t => {
+test('ancien code refusé et aucune rotation en cas d’échec', options, async t => {
   const seen: string[] = []
   const room = await classroom(t, { onCode: code => seen.push(code) })
   const before = room.code
@@ -182,7 +182,9 @@ test('autorisation explicite, JSON duplex, image unidirectionnelle et fermeture 
   assert.ok(teacher.send({ ok: true }))
   assert.deepEqual(await returned.promise, { ok: true })
   assert.ok(peer.sendImage(picture()))
-  assert.deepEqual(await image.promise, picture())
+  const thumbnail = await image.promise
+  assert.deepEqual(thumbnail, picture())
+  assert.equal(thumbnail.buffer.byteLength, thumbnail.length)
   room.close()
   assert.equal(room.code, '')
   assert.equal(room.rotate(), '')
@@ -256,6 +258,30 @@ function identify(socket: TLSSocket, room: Room) {
   socket.write(Buffer.concat([Buffer.from([1, 0, 0, 0, 32]), signature, Buffer.from([3, 0, 0, 0, 1, 65])]))
 }
 
+test('une preuve valide pour une autre liaison TLS est inutilisable', options, async t => {
+  const room = await classroom(t)
+  const before = room.code
+  const first = await rawClient(t, room)
+  const second = await rawClient(t, room)
+  const binding = first.socket.exportKeyingMaterial(32, 'EXPORTER-Studio-Link-v1-student', Buffer.alloc(0))
+  const signature = createHmac('sha256', before.replaceAll('-', '')).update(binding).digest()
+  second.socket.write(Buffer.concat([Buffer.from([1, 0, 0, 0, 32]), signature]))
+  await second.closed
+  assert.equal(room.code, before)
+})
+
+test('un code de plus de cinq minutes reste invalide même si le minuteur est retardé', options, async t => {
+  const room = await classroom(t)
+  const before = room.code
+  const later = performance.now() + 301_000
+  const clock = t.mock.method(performance, 'now', () => later)
+  const { socket, closed } = await rawClient(t, room)
+  identify(socket, room)
+  await closed
+  clock.mock.restore()
+  assert.notEqual(room.code, before)
+})
+
 test('refus de TLS 1.2 et des messages anticipés, sans toucher au code du professeur', options, async t => {
   const room = await classroom(t)
   const original = room.code
@@ -305,8 +331,10 @@ test('limitation du débit de messages et abandon des images en excès', options
   room.close()
 
   const student = next<Peer>()
+  const control = next<unknown>()
   const receiver = await classroom(t, {
     onPending: peer => receiver.accept(peer.id), onOpen() {}, onImage() {},
+    onMessage: (_, message) => control.resolve(message),
   })
   joinRoom(host, receiver.code, 'PC', { ...callbacks(), onOpen: student.resolve }, receiver.port)
   const sender = await student.promise
@@ -314,6 +342,7 @@ test('limitation du débit de messages et abandon des images en excès', options
   const attempts = Array.from({ length: 64 }, () => sender.sendImage(large))
   assert.ok(attempts.includes(true) && attempts.includes(false))
   assert.ok(sender.send({ help: true }))
+  assert.deepEqual(await control.promise, { help: true })
   receiver.close()
 })
 

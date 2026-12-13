@@ -18,7 +18,8 @@
     "test": "tsx --test tests/*.test.ts",
     "test:ui": "node tests/ui.mjs",
     "pack:mac": "npm run build && node scripts/pack.mjs darwin",
-    "pack:win": "npm run build && node scripts/pack.mjs win32"
+    "pack:win": "npm run build && node scripts/pack.mjs win32",
+    "test:classroom": "tsx tests/classroom.ts"
   },
   "dependencies": {
     "selfsigned": "5.5.0",

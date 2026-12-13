@@ -197,14 +197,16 @@ const SCRIPT_FILES = ['server.py', '__init__.py'] as const
 const CONFLICT = 'Installation StudioLink différente ou non sûre. Rien ne sera remplacé. Vérifiez le dossier Remote Scripts.'
 
 async function realDirectory(path: string) {
-  if (!isAbsolute(path)) throw new Error(CONFLICT)
-  let current = resolve(path)
-  while (true) {
+  // Ne pas contacter un partage UNC et ne pas suivre de lien, même dans un dossier parent.
+  if (!isAbsolute(path) || /^[\\/]{2}/.test(path)) throw new Error(CONFLICT)
+  const ancestors: string[] = []
+  for (let current = resolve(path); ; current = dirname(current)) {
+    ancestors.push(current)
+    if (dirname(current) === current) break
+  }
+  for (const current of ancestors.reverse()) {
     const stat = await lstat(current)
     if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error(CONFLICT)
-    const parent = dirname(current)
-    if (current === parent) return
-    current = parent
   }
 }
 
@@ -214,7 +216,9 @@ async function readFileChecked(path: string, isKey = false) {
   const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
   try {
     const info = await file.stat()
-    if (!info.isFile() || info.dev !== stat.dev || info.ino !== stat.ino) throw new Error(CONFLICT)
+    if (!info.isFile() || info.dev !== stat.dev || info.ino !== stat.ino || info.size !== stat.size) {
+      throw new Error(CONFLICT)
+    }
     if (isKey && (info.nlink !== 1 || (process.platform !== 'win32' && (info.mode & 0o077) !== 0))) {
       throw new Error(CONFLICT)
     }

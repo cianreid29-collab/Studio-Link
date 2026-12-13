@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Session } from '../electron/session.js'
-import { joinRoom } from '../electron/lan.js'
-import type { Frame, State } from '../shared/model.js'
+import { hostRoom, joinRoom, type Peer } from '../electron/lan.js'
+import { studentMessage, type Frame, type State } from '../shared/model.js'
 import { startLiveHost } from './live-host.js'
 
 const ip = '127.0.0.1'
 const options = { timeout: 16000 }
 
-// JPEG JFIF minimal de test, 1 pixel gris. Aucun accès à l’écran de l’hôte.
+// JPEG minimal de test, 1 pixel gris. Aucun accès à l’écran de l’hôte.
 const jpeg = Buffer.from(
   'ffd8ffdb004300' + '01'.repeat(64) +
   'ffc0000b080001000101011100' +
@@ -176,4 +176,57 @@ test('séance TLS : un pair admis qui envoie une image sans partage déclaré es
   assert.equal(sent, true)
   assert.equal(teacher.state.stations.length, 0)
   assert.equal(frames.length, 0)
+})
+
+test('décision locale de l’élève : refus des droits inventés et révoqués, même avec la piste courante', options, async t => {
+  const host = await startLiveHost(t)
+  if (!host) return
+  let peer: Peer
+  let grant: string | null = null
+  let track = ''
+  const results: boolean[] = []
+  // Ce professeur de test parle directement au transport. Aucun blocage de l’UI ne protège l’élève ici.
+  const teacher = await hostRoom(ip, {
+    onCode() {},
+    onPending: p => { teacher.accept(p.id) },
+    onOpen: p => { peer = p },
+    onClose() {},
+    onMessage: (_, raw) => {
+      const event = studentMessage.parse(raw)
+      if (event.type === 'status') grant = event.grant
+      if (event.type === 'live') track = event.data?.tracks[0]?.id ?? ''
+      if (event.type === 'result') results.push(event.ok)
+    },
+  }, 0)
+  t.after(() => teacher.close())
+  const student = new Session(() => {}, () => {}, teacher.port, host.port)
+  t.after(() => student.leave())
+  student.configure(host.key, false, false)
+  await student.act({ type: 'join', ip, code: teacher.code, name: 'Élève test' })
+  await until('admission', () => student.state.phase === 'connected')
+  await student.act({ type: 'live', enabled: true })
+  await until('piste accessible en lecture', () => !!track)
+  const send = async (claimed: string) => {
+    const count = results.length
+    const request = String(count).padStart(32, '0')
+    assert.ok(peer.send({ type: 'volume', value: 0.1, grant: claimed, request, track }))
+    await until('résultat du contrôle côté élève', () => results.length > count)
+    assert.equal(results[count], false)
+  }
+  await send('0'.repeat(32))
+  await student.act({ type: 'write', enabled: true })
+  await until('premier droit', () => !!grant)
+  const oldGrant = String(grant)
+  const oldTrack = track
+  await student.act({ type: 'write', enabled: false })
+  await until('lecture avec un nouvel identifiant', () => !grant && !!track && track !== oldTrack)
+  await student.act({ type: 'write', enabled: true })
+  await until('second droit', () => !!grant && grant !== oldGrant)
+  await send(oldGrant)
+  assert.equal(student.state.data?.tracks[0]?.volume, 0.5)
+  teacher.close()
+  await until('coupure du professeur', () => student.state.phase === 'idle')
+  assert.equal(student.state.writeUntil, 0)
+  assert.equal(student.state.live, false)
+  assert.equal(student.state.data, null)
 })
