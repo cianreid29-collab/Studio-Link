@@ -1,12 +1,3 @@
-0662f3be3a12621e72fd1492065bfb9ff5b5a50aff644d1283ca97b00db30ab0  Eleve-Windows/Studio-Link-0.1.1-student-win32-x64.zip
-40e888fc5dca8a952b18f6fb31fe3fe9107b15cde66cd8eb8740c582d6770ede  Eleve-Windows/Studio-Link-0.1.2-student-win32-x64.zip
 088462b343daf0b68b335be0d80e6ff74200771bfe6aa1f511c87003857f3d40  Eleve-Windows/Studio-Link-0.1.3-student-win32-x64.zip
-b86693c5c6f35145c316ec1c137d037193bbc6756d752a5696ae22c2ee77aaa9  Professeur-Mac/Studio-Link-0.1.1-professeur-mac.zip
-81df3e6e5d51c8baefdb04a732fe05e1c12fb7939b2966f26e8cabfa0157e9c7  Professeur-Mac/Studio-Link-0.1.1-sources.zip
-c3e6ab093af2e43be7c2bb8c3fe5e35e6ebbd83b9e051b70beaf570dadf1d93a  Professeur-Mac/Studio-Link-0.1.2-professeur-mac.zip
 6f7153fe1c75ce217a5262725f719289498a255b54df9c5a71874f34c2ba99c1  Professeur-Mac/Studio-Link-0.1.3-professeur-mac.zip
-6f42da60d923cc479d120ce170d2245e80529ce0da69bcf52e40012f3a92ebe9  Professeur-Mac/Studio-Link-0.1.3-sources.zip
-9a3f14500c7512bfa1d3debd7dcd144793577c35c0593902c4f97d6f466051e9  Professeur-Windows/Studio-Link-0.1.1-teacher-win32-x64.zip
-ec3c5416f74dd39c2e1c8ad0f66030821598c2e9bd86f28afe1ca28c4e96b844  Professeur-Windows/Studio-Link-0.1.2-teacher-win32-x64.zip
 9dc6d86ced2fd20acfe10715684a2586fc78e2a5d9ce97db4526983f6b98cbe9  Professeur-Windows/Studio-Link-0.1.3-teacher-win32-x64.zip
-5472793865f19ce723ae423b790aae5d73a31e614684d457d02ab2ad3f15aa16  Professeur-Mac/Verification/Studio-Link-0.1.1-teacher-darwin-arm64.zip

@@ -1,20 +1,20 @@
 # Studio Link 0.1.3
 
-**Prise en main** · Ouvrir la fiche du PC en séance réelle, quitter le plein écran si nécessaire et cliquer sur **Demander le contrôle** sous l’image. [Accord de l’élève et installation distincte de RustDesk](docs/SALLE.md#assistance-au-clavier-et-à-la-souris).
+Choisir son application dans le tableau. **Code → Download ZIP** sert à récupérer les sources. Si vous avez déjà décompressé ce dossier, ouvrez **TELECHARGER.html** pour obtenir l’application.
+
+| Poste | Téléchargement direct | Accueil |
+| --- | --- | --- |
+| Mac Apple Silicon du professeur | [Studio-Link-0.1.3-professeur-mac.zip](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Professeur-Mac/Studio-Link-0.1.3-professeur-mac.zip) | Créer une séance ou explorer la démo |
+| PC Windows x64 de l’élève | [Studio-Link-0.1.3-student-win32-x64.zip](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Eleve-Windows/Studio-Link-0.1.3-student-win32-x64.zip) | Rejoindre une séance et configurer le pont Live |
+| PC Windows x64 du professeur | [Studio-Link-0.1.3-teacher-win32-x64.zip](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Professeur-Windows/Studio-Link-0.1.3-teacher-win32-x64.zip) | Créer une séance ou explorer la démo |
 
 **[Préparer la salle et le démarrage automatique](docs/SALLE.md)** · **[Installer sur iPad et téléphone](docs/MOBILE.md)**
-
-**[Télécharger les applications Professeur et Élève](Applications/)** · [Mac Apple Silicon](Applications/Professeur-Mac/) · [Windows Professeur](Applications/Professeur-Windows/) · [Windows Élève](Applications/Eleve-Windows/)
 
 Studio Link relie le professeur et les élèves d’une salle de MAO sur un réseau privé. L’élève peut demander de l’aide sans partager son écran. Il autorise séparément l’affichage de l’écran, la consultation de son Set Ableton Live et le réglage temporaire des volumes.
 
 **Deux applications distinctes.** Le rôle est fixé dès le lancement. Pour un premier essai, installer **Studio Link Professeur** sur le Mac et **Studio Link Élève** sur le PC. L’ouverture du paquet a été testée sur Mac Apple Silicon. Le test entre deux postes avec Windows et Ableton Live reste à effectuer. Consulter le [bilan de la version](docs/BILAN-0.1.3.md) et la [fiche d’essai](docs/ESSAI-DEUX-POSTES.md).
 
-| Poste | Fichier à utiliser | Accueil |
-| --- | --- | --- |
-| Mac Apple Silicon du professeur | [Studio-Link-0.1.3-professeur-mac.zip](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Professeur-Mac/Studio-Link-0.1.3-professeur-mac.zip) | Créer une séance ou explorer la démo |
-| PC Windows x64 de l’élève | `Studio-Link-0.1.3-student-win32-x64.zip` | Rejoindre une séance et configurer le pont Live |
-| Autre possibilité pour le professeur sur Windows x64 | `Studio-Link-0.1.3-teacher-win32-x64.zip` | Créer une séance ou explorer la démo |
+**Prise en main** · Ouvrir la fiche du PC en séance réelle, quitter le plein écran si nécessaire et cliquer sur **Demander le contrôle** sous l’image. [Accord de l’élève et installation distincte de RustDesk](docs/SALLE.md#assistance-au-clavier-et-à-la-souris).
 
 **Mise à jour depuis la 0.1.0** · Avant de quitter l’ancienne application, y désactiver le démarrage automatique s’il était actif. Les nouvelles éditions n’importent pas l’ancien profil. Si le pont était déjà installé, [le rattacher à l’édition Élève](docs/BRIDGE.md#passer-de-la-010-à-la-011).
 

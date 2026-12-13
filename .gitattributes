@@ -7,7 +7,5 @@
 *.cts text eol=lf
 *.ico binary
 *.icns binary
-Applications/**/*-win32-x64.zip filter=lfs diff=lfs merge=lfs -text
-Applications/**/*-darwin-arm64.zip filter=lfs diff=lfs merge=lfs -text
-Applications/**/*-sources.zip binary
-Applications/**/*-professeur-mac.zip filter=lfs diff=lfs merge=lfs -text
+# Les ZIP de sources doivent exclure les pointeurs Git LFS des applications.
+Applications/**/*.zip filter=lfs diff=lfs merge=lfs -text export-ignore
