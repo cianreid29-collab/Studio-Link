@@ -53,8 +53,16 @@ try {
   assert.equal(await prof.getByLabel('Accès des postes').inputValue(), 'auto')
   await button(prof, 'Ouvrir la salle').click()
   await pc.getByText('Aucun partage actif').waitFor()
-  await button(pc, 'Demander de l’aide').click()
-  await prof.locator('.station.raised').waitFor()
+  const bar = apps
+    .at(-1)
+    .windows()
+    .find((w) => w !== pc)
+  await button(bar, 'Options pour Studio Link').click()
+  await bar.getByText('Demander de l’aide', { exact: true }).click()
+  await prof.locator('.station.raised').click()
+  await button(prof, 'Demander le contrôle').click()
+  await button(bar, 'Refuser la demande de contrôle').click()
+  await prof.getByText('Demande refusée').waitFor()
   console.log('Redémarrage, nouvelle séance détectée, aucun partage, aide reçue.')
 } finally {
   for (const app of apps.reverse()) await app.close()

@@ -1,11 +1,11 @@
 # A distribuer avec le ZIP officiel, dans le contexte du compte destinataire.
 # Aucun droit eleve. Aucune inscription au demarrage ni modification de Live.
 [CmdletBinding()]
-param([string]$Archive = (Join-Path $PSScriptRoot 'Studio-Link-0.1.2-student-win32-x64.zip'))
+param([string]$Archive = (Join-Path $PSScriptRoot 'Studio-Link-0.1.3-student-win32-x64.zip'))
 $ErrorActionPreference = 'Stop'
-$expected = '40e888fc5dca8a952b18f6fb31fe3fe9107b15cde66cd8eb8740c582d6770ede'
+$expected = '088462b343daf0b68b335be0d80e6ff74200771bfe6aa1f511c87003857f3d40'
 $root = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'StudioLink'
-$destination = Join-Path $root 'Eleve-0.1.2'
+$destination = Join-Path $root 'Eleve-0.1.3'
 $title = 'Studio Link ' + [char]0xC9 + 'l' + [char]0xE8 + 've'
 $relative = "$title-win32-x64\$title.exe"
 $program = Join-Path $destination $relative
