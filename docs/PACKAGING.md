@@ -63,9 +63,9 @@ Extraire entièrement le ZIP dans un emplacement stable et inscriptible du compt
 
 ## Vérifications faites sous Linux
 
-Le 13 décembre 2026, Node.js 24.22.3 et npm 11.19.1 ont installé le verrou en répertoire isolé avec les scripts d’installation désactivés. `npm audit` a signalé zéro vulnérabilité connue. `npm audit signatures` a vérifié les signatures du registre pour les 107 paquets Linux installés.
+Le 13 décembre 2026, Node.js 24.22.3 et npm 11.19.1 ont installé le verrou en répertoire isolé avec les scripts d’installation désactivés. `npm audit` a signalé zéro vulnérabilité connue. `npm audit signatures` a vérifié les signatures du registre pour les 108 paquets Linux installés.
 
-Deux autres installations isolées, avec les options npm `--os=darwin --cpu=arm64` et `--os=win32 --cpu=x64`, ont sélectionné les modules natifs attendus pour esbuild, resvg, Rolldown et Lightning CSS. Les 108 paquets de chaque sélection avaient une signature de registre vérifiée. Ces contrôles portent sur le téléchargement et la sélection des dépendances. Aucun de ces modules natifs Mac ou Windows n’a été exécuté sous Linux.
+Deux autres installations isolées, avec les options npm `--os=darwin --cpu=arm64` et `--os=win32 --cpu=x64`, ont sélectionné les modules natifs attendus pour esbuild, resvg, Rolldown et Lightning CSS. Les 109 paquets de chaque sélection avaient une signature de registre vérifiée. Ces contrôles portent sur le téléchargement et la sélection des dépendances. Aucun de ces modules natifs Mac ou Windows n’a été exécuté sous Linux.
 
 Les archives amont d’Electron 45.7.0 ont été comparées à `node_modules/electron/checksums.json`. Les empreintes suivantes concernent uniquement Electron, avant l’ajout de Studio Link.
 
