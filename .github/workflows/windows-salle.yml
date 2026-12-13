@@ -1,0 +1,41 @@
+name: Vérifier les éditions Windows et la salle
+on:
+  push:
+    branches: [dev]
+    paths:
+      - .github/workflows/windows-salle.yml
+      - tests/windows-apps.mjs
+      - Applications/Eleve-Windows/Installer-Eleve.ps1
+permissions:
+  contents: read
+jobs:
+  salle:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Vérifier puis installer les deux ZIP sur le poste de test
+        shell: pwsh
+        run: |
+          npm ci --ignore-scripts
+          if ($LASTEXITCODE) { exit 1 }
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          foreach ($edition in @('Eleve-Windows','Professeur-Windows')) {
+            $pointer = Get-ChildItem "Applications/$edition/*-$version-*-win32-x64.zip"
+            $hash = ((Get-Content $pointer)[1] -split ':')[1]
+            $url = "https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/$env:GITHUB_SHA/Applications/$edition/$($pointer.Name)"
+            Invoke-WebRequest $url -OutFile $pointer.FullName
+            if ((Get-FileHash $pointer.FullName).Hash -ne $hash) { throw 'SHA-256 incorrect' }
+          }
+          $exe = & ./Applications/Eleve-Windows/Installer-Eleve.ps1
+          if ((& ./Applications/Eleve-Windows/Installer-Eleve.ps1) -ne $exe) { throw 'Réinstallation incorrecte' }
+          "PUPIL=$exe" >> $env:GITHUB_ENV
+          Expand-Archive -LiteralPath $pointer.FullName -DestinationPath work/teacher
+      - name: Vérifier l’association et la nouvelle séance
+        run: node tests/windows-apps.mjs
