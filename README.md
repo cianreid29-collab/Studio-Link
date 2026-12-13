@@ -1,62 +1,76 @@
-# Studio Link 0.1.0
+# Studio Link 0.1.1
 
-Application de bureau pour superviser une séance de musique assistée par ordinateur sur un réseau privé. Le professeur peut ouvrir la vue d’un poste, traiter une demande d’aide, consulter un Set Live et régler les volumes autorisés. L’élève décide de chaque partage.
+Studio Link relie le professeur et les élèves d’une salle de MAO sur un réseau privé. L’élève peut demander de l’aide sans partager son écran. Il autorise séparément l’affichage de l’écran, la consultation de son Set Ableton Live et le réglage temporaire des volumes.
 
-**Version d’essai privé.** Le parcours a été exécuté sous Linux avec deux instances Electron et un bureau virtuel. Le pont a été testé avec des objets Live factices. Le premier essai Mac–Windows avec Live et Link Audio reste à faire. Lire le [bilan et les limites](docs/BILAN-0.1.0.md) avant l’essai. Aucune publication GitHub de cette version.
+**Deux applications distinctes.** Le rôle est fixé dès le lancement. Pour un premier essai, installer **Studio Link Professeur** sur le Mac et **Studio Link Élève** sur le PC. Les essais sur macOS, Windows et Ableton Live restent à effectuer. Consulter le [bilan de la version](docs/BILAN-0.1.1.md) et la [fiche d’essai](docs/ESSAI-DEUX-POSTES.md).
 
-## Préparer les deux ordinateurs
+| Poste | Fichier à utiliser | Accueil |
+| --- | --- | --- |
+| Mac Apple Silicon du professeur | `Studio-Link-0.1.1-sources.zip` | Créer une séance ou explorer la démo |
+| PC Windows x64 de l’élève | `Studio-Link-0.1.1-student-win32-x64.zip` | Rejoindre une séance et configurer le pont Live |
+| Autre possibilité pour le professeur sur Windows x64 | `Studio-Link-0.1.1-teacher-win32-x64.zip` | Créer une séance ou explorer la démo |
 
-- Mac Apple Silicon, macOS 13 minimum pour Electron 45, Live Suite. PC Windows x64, de préférence Windows 11 à jour, Live Lite et pilote ASIO. Vérifier également les exigences de la version de Live utilisée.
-- Pour **Link Audio**, installer **Live 12.4 ou plus récent sur les deux postes**. Vérifier le numéro complet dans À propos de Live. Si l’un des deux est plus ancien, procéder aux autres essais sans écoute.
-- Utiliser un réseau domestique privé réservé aux deux machines consentantes, sans isolation des clients. Préférer Ethernet. Autoriser les connexions locales de l’application quand le système le demande, uniquement sur le réseau privé. Aucun transfert de port sur le routeur.
-- Travailler avec deux personnes informées, une **copie** d’un Set simple, aucune entrée micro et un casque à faible volume. Masquer les notifications et les données personnelles. Le partage porte sur un écran entier.
-- Décompresser les archives dans des dossiers locaux, privés et non synchronisés. Comparer les empreintes des fichiers avec celles fournies avant le transfert. Aucun besoin d’utiliser un compte administrateur pour Studio Link.
+**Mise à jour depuis la 0.1.0** · Avant de quitter l’ancienne application, y désactiver le démarrage automatique s’il était actif. Les nouvelles éditions n’importent pas l’ancien profil. Si le pont était déjà installé, [le rattacher à l’édition Élève](docs/BRIDGE.md#passer-de-la-010-à-la-011).
 
-## 1. Lancer Studio Link sur le Mac
+## Accueil animé
 
-Télécharger le ZIP des sources contenant ce README. Installer [Node.js 24 LTS](https://nodejs.org/) pour macOS ARM64. Dans Terminal, se placer dans le dossier décompressé qui contient `package.json`. Si le dossier est dans Téléchargements sous son nom initial, utiliser les commandes suivantes.
+À l’ouverture de chaque application, le logo apparaît au centre et remonte avec l’onde. Un clic sur la grande icône rejoue l’entrée. La touche Échap permet de la passer. La commande de pause en bas de l’accueil fige l’onde. La préférence système de réduction des animations désactive ces mouvements. L’onde est dessinée localement sans utiliser de microphone ni écouter Live.
+
+Si vous avez ouvert `index.html` dans un navigateur, fermez cet onglet et suivez le lancement de votre édition ci-dessous.
+
+## Préparer l’essai
+
+- Utiliser un Mac Apple Silicon sous macOS 13 minimum et un PC Windows x64 à jour. Pour l’écoute, prévoir **Live Suite et Live Lite en version 12.4 ou ultérieure** et un pilote **ASIO** sur le PC. Vérifier les exigences propres à chaque version de Live.
+- Relier les deux machines à un réseau privé réservé aux participants, sans isolation des clients. Préférer Ethernet. Autoriser les connexions locales demandées sur ce réseau privé. Garder le pare-feu actif et ne rediriger aucun port sur le routeur.
+- Obtenir l’accord des deux personnes. Utiliser une copie d’un Set simple sans entrée micro, avec un casque à faible volume. Masquer les notifications et les données personnelles avant de partager un écran entier.
+- Vérifier les empreintes des archives avec les valeurs fournies par un canal de confiance. Extraire les fichiers dans des dossiers locaux, privés et non synchronisés, en compte standard.
+
+## 1. Lancer l’édition Professeur sur le Mac
+
+Installer [Node.js 24 LTS](https://nodejs.org/) pour macOS ARM64. Dans Terminal, ouvrir le dossier des sources décompressées contenant `package.json`, puis exécuter les commandes suivantes.
 
 ```sh
-cd "$HOME/Downloads/Studio-Link-0.1.0"
 node -p "process.version + ' ' + process.arch"
 npm ci --ignore-scripts
-npm start
+npm run start:teacher
 ```
 
-La commande de diagnostic doit afficher `v24.… arm64`. L’installation et le premier démarrage téléchargent les dépendances et Electron. Laisser le terminal ouvert. Pour les lancements suivants, utiliser `npm start` dans le même dossier. **Aucun pont à installer sur le Mac professeur.**
+La première commande doit afficher `v24.… arm64`. L’installation et le premier démarrage téléchargent les dépendances et Electron. Laisser le terminal ouvert. Pour relancer, utiliser `npm run start:teacher` ou son alias `npm start`. Aucun pont à installer sur le poste professeur.
 
-Pour créer une application autonome signée localement, exécuter `npm run pack:mac` sur le Mac après l’installation des dépendances. Les étapes de vérification figurent dans [le guide de construction](docs/PACKAGING.md). Le paquet Mac assemblé sous Linux est réservé aux vérifications de structure.
+Pour construire une application autonome signée localement, exécuter `npm run pack:teacher:mac` sur le Mac après l’installation des dépendances. Suivre le [guide de construction](docs/PACKAGING.md) pour la vérification.
 
-## 2. Lancer Studio Link sur le PC
+## 2. Lancer l’édition Élève sur le PC
 
-**Avec le ZIP Windows x64** · Extraire tout le contenu de `Studio-Link-0.1.0-win32-x64.zip` dans un emplacement stable du compte. Ouvrir `Studio Link-win32-x64` puis `Studio Link.exe`. Garder les DLL et le dossier `resources` à côté du programme. Ni Node.js ni Python système ne sont requis avec ce paquet.
+Extraire **tout** le ZIP Windows de l’édition Élève dans un emplacement stable. Ouvrir `Studio Link Élève-win32-x64\Studio Link Élève.exe`. Garder les DLL et le dossier `resources` à côté du programme. Le paquet se lance sans Node.js ni Python système.
 
-**Depuis les sources** · Le ZIP de l’application est non signé. Si le système bloque son lancement, respecter cette protection. Si les règles du poste autorisent le développement local, installer Node.js 24 LTS x64 et extraire le même ZIP de sources que sur le Mac. Dans PowerShell, depuis le dossier contenant `package.json`, exécuter les commandes suivantes.
+Pour héberger la salle sur un autre PC Windows, extraire le ZIP Professeur et ouvrir `Studio Link Professeur-win32-x64\Studio Link Professeur.exe`.
+
+**Lancement depuis les sources sous Windows** · Les applications Windows ne sont pas signées. Respecter les décisions du système. Si le développement local est autorisé, installer Node.js 24 LTS x64 et extraire l’archive des sources. Dans PowerShell, depuis le dossier contenant `package.json`, lancer l’édition Élève.
 
 ```powershell
 node -p "process.version + ' ' + process.arch"
 npm.cmd ci --ignore-scripts
-npm.cmd start
+npm.cmd run start:student
 ```
 
-Le lancement à l’ouverture de session nécessite la version empaquetée. Le laisser désactivé pour ce premier essai.
+Sur un PC professeur, remplacer la dernière commande par `npm.cmd run start:teacher`. Pour construire les paquets Windows, utiliser `npm.cmd run pack:student:win` ou `npm.cmd run pack:teacher:win` selon le rôle.
 
-## 3. Installer le pont dans Live Lite sur le PC
+## 3. Installer le pont dans Live Lite sur le PC élève
 
 1. Repérer l’emplacement de la **Bibliothèque utilisateur** dans les réglages de Live. Sauvegarder le travail et quitter Live.
 2. Dans cette bibliothèque, créer le dossier `Remote Scripts` s’il manque. L’emplacement par défaut est généralement `%USERPROFILE%\Documents\Ableton\User Library\Remote Scripts`. Vérifier que le dossier n’est pas synchronisé avec OneDrive. Une clé privée sera créée sur le PC.
-3. Dans Studio Link, ouvrir la roue dentée **Réglages** puis **Installer le pont**. Sélectionner le dossier **Remote Scripts** lui-même. Ne pas envoyer de clé au Mac. Le programme refuse d’écraser une autre installation.
+3. Dans Studio Link Élève, ouvrir **Réglages** puis **Installer le pont**. Sélectionner le dossier **Remote Scripts** lui-même. Ne jamais transmettre de clé au professeur.
 4. Redémarrer Live Lite. Dans **Réglages → Tempo & MIDI** (ou **Link, Tempo & MIDI**), choisir **StudioLink** comme **Surface de contrôle** sur une ligne libre, avec entrée et sortie **Aucune**. Utiliser une seule ligne.
-5. Ouvrir une copie du Set de test. Prévoir une piste audio non gelée sans automation de volume. Arrêter tout enregistrement. En cas de difficulté, consulter [le guide du pont](docs/BRIDGE.md).
+5. Ouvrir la copie du Set de test. Prévoir une piste audio non gelée sans automation de volume. Arrêter tout enregistrement. En cas de difficulté, consulter [le guide du pont](docs/BRIDGE.md).
 
-## 4. Créer la séance
+## 4. Connecter les postes
 
-1. Sur le Mac, choisir **Professeur**. Sélectionner l’adresse IPv4 privée de la carte connectée au PC, nommer la salle et cliquer sur **Ouvrir la salle**.
-2. Sur le PC, choisir **Élève**. Saisir un nom de poste non nominatif, par exemple `PC 01`, l’adresse IPv4 affichée sur le Mac et le code à 16 caractères. Cliquer sur **Demander l’accès**.
+1. Sur le Mac, cliquer sur **Créer une séance**. Choisir l’adresse IPv4 privée de la carte reliée au PC, nommer la salle et cliquer sur **Ouvrir la salle**.
+2. Sur le PC, cliquer sur **Rejoindre une séance**. Saisir un nom de poste non nominatif, par exemple `PC 01`, l’adresse IPv4 affichée sur le Mac et le code à 16 caractères. Cliquer sur **Demander l’accès**.
 3. Sur le Mac, comparer le nom et l’adresse du PC à la demande affichée. Utiliser **Admettre** uniquement si les deux correspondent. Le code est remplacé dès son utilisation, même en cas de refus. Un autre code est disponible via **Inviter un poste**.
 4. Le PC doit afficher **Aucun partage actif**. Sur le Mac, l’écran et les pistes doivent être absents. Aucune caméra, aucun microphone ni accès distant au clavier ou à la souris ne sont requis.
 
-Le code est valable au maximum cinq minutes. Le professeur dispose d’une minute pour valider la demande. La salle se ferme après 90 minutes. Si l’appairage échoue, consulter [le diagnostic réseau](docs/RESEAU.md). En mode **Explorer la démo**, les 16 postes et leurs écrans sont des exemples fictifs isolés de toute séance.
+Le code est valable au maximum cinq minutes. Le professeur dispose d’une minute pour valider la demande. La salle se ferme après 90 minutes. Si l’appairage échoue, consulter [le diagnostic réseau](docs/RESEAU.md). La démo de l’édition Professeur illustre 16 postes fictifs, sans connexion à une séance.
 
 ## 5. Effectuer l’essai
 
@@ -74,12 +88,14 @@ Le code est valable au maximum cinq minutes. Le professeur dispose d’une minut
 
 ## 6. Écouter via Link Audio
 
-L’écoute est indépendante de Studio Link. Sur un réseau réservé aux deux postes, activer **Link**, puis **Link Audio** dans les deux Live. Vérifier la liste des participants. Sur le Mac, créer une piste audio avec **⌘T**. Dans **Audio From**, choisir le PC puis **Main**. Régler **Monitor** sur **In**, piste désarmée. Lancer une boucle sur le PC. Vérifier le vumètre du Mac avant de monter le casque.
+**Les autres participants Link Audio peuvent écouter ou enregistrer les pistes disponibles des deux postes.** Ne pas activer ce mode sur un réseau partagé avec des tiers. Le tempo est également synchronisé.
 
-**Les autres participants Link Audio peuvent écouter ou enregistrer les pistes disponibles des deux postes.** Ne pas activer ce mode sur un réseau partagé avec des tiers. Le tempo est également synchronisé. **Quitter Studio Link ne coupe pas Link Audio.** Pour arrêter, désactiver Link Audio puis Link sur les deux postes et mettre Monitor sur Off. Suivre le [guide audio complet](docs/LINK-AUDIO.md).
+Sur les deux postes, activer **Link**, puis **Link Audio** dans Live. Vérifier la liste des participants. Sur le Mac, créer une piste audio avec **⌘T**. Dans **Audio From**, choisir le PC puis **Main**. Régler **Monitor** sur **In**, piste désarmée. Lancer une boucle sur le PC. Vérifier le vumètre du Mac avant de monter le casque.
+
+**Quitter Studio Link ne coupe pas Link Audio.** Pour arrêter, désactiver Link Audio puis Link sur les deux postes et mettre Monitor sur Off. Suivre le [guide audio complet](docs/LINK-AUDIO.md).
 
 ## 7. Fermer et vérifier
 
-Sur le Mac, terminer la séance. Vérifier la disparition des partages et de l’indicateur côté PC. Tester le démarrage automatique uniquement après ces vérifications, sur une version empaquetée, par choix explicite dans les réglages du poste élève. Pour quitter complètement le programme, utiliser le menu de l’icône ou fermer sa fenêtre principale.
+Sur le Mac, terminer la séance. Vérifier la disparition des partages et de l’indicateur côté PC. Tester le démarrage automatique uniquement après ces vérifications, par choix explicite dans les réglages de l’édition Élève extraite du ZIP Windows. Pour quitter complètement le programme, utiliser le menu de l’icône ou fermer sa fenêtre principale.
 
-Les [résultats du développement](docs/BILAN-0.1.0.md), la [fiche d’essai à deux postes](docs/ESSAI-DEUX-POSTES.md) et les [choix d’architecture et licences](docs/ARCHITECTURE.md) accompagnent les sources. L’adoption d’une licence pour Studio Link et tout usage en établissement restent à valider.
+Les [choix d’architecture et licences](docs/ARCHITECTURE.md) accompagnent les sources. L’adoption d’une licence pour Studio Link et tout usage en établissement restent à valider.

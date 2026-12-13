@@ -1,21 +1,24 @@
 # Relier Live au poste élève
 
-Pour l’essai Windows → Mac, installer le *Remote Script* **StudioLink** uniquement sur le PC élève. Sur le Mac professeur, Studio Link reçoit les données via la séance. L’écoute dans Live Suite suit la [procédure Link Audio](LINK-AUDIO.md), indépendante des permissions de ce pont.
+Seule l’application **Studio Link Élève** pour Windows x64 inclut le *Remote Script* **StudioLink**. Installer ce script dans Live sur le PC élève. **Studio Link Professeur** reçoit les données via la séance, sur Mac comme sur Windows. L’écoute dans Live Suite suit la [procédure Link Audio](LINK-AUDIO.md), indépendante des permissions de ce pont.
 
 Le pont cible **Live 12 Lite ou Suite**, avec le Python intégré à Live. Aucun Python système, périphérique MIDI virtuel ou Max for Live n’est requis pour l’utiliser. Prévoir Live 12.4 ou ultérieur sur les deux postes pour Link Audio. Le chargement du script par ces éditions de Live, le rythme des mises à jour et l’action sur un vrai fader restent à valider sur matériel.
+
+## Passer de la 0.1.0 à la 0.1.1
+
+Si le pont est déjà installé, désactiver le démarrage automatique dans l’ancienne application s’il était actif. Dans ses réglages, utiliser **Oublier la clé** pour retirer sa copie locale, puis quitter l’application et Live. Cette action laisse le pont et sa clé dans la bibliothèque de Live.
+
+Ouvrir **Studio Link Élève → Réglages → Installer le pont** et sélectionner le même dossier **Remote Scripts**. Le nouveau profil `studio-link-student` n’importe aucune donnée de l’ancien profil. Si les deux scripts sont identiques aux fichiers fournis et que le dossier et la clé sont valides, le programme réutilise la clé existante. En cas de conflit, suivre la ligne **Installation différente détectée** du tableau de dépannage. Relancer Live et vérifier qu’une seule ligne de surface de contrôle utilise StudioLink.
 
 ## Première installation
 
 1. Dans Live, repérer l’emplacement réel de la **Bibliothèque utilisateur** dans les réglages de bibliothèque. Enregistrer ses projets et fermer Live.
 2. Dans cette bibliothèque, créer le dossier **Remote Scripts** s’il manque. Choisir un emplacement privé, local, non synchronisé. Vérifier notamment si *Documents* est redirigé vers OneDrive. Une clé individuelle sera écrite dans ce dossier. Ne jamais synchroniser, envoyer ou versionner cette clé.
-3. Dans Studio Link, depuis le poste élève, lancer l’installation du bridge et sélectionner précisément **Remote Scripts**. Autoriser uniquement cet emplacement. La copie inclut les deux scripts Python. La clé de 32 octets est créée sur la machine. Une copie manuelle du code seul ne suffit pas.
-4. Relancer Live. Ouvrir les réglages avec **Ctrl + ,** sous Windows, **⌘ + ,** sous macOS. Ouvrir **Tempo & MIDI**, ou **Link, Tempo & MIDI** selon la version. Dans une ligne libre de la colonne **Surface de contrôle**, choisir **StudioLink**. Laisser **Entrée** et **Sortie** sur **Aucune** (*None*). Garder les autres contrôleurs inchangés. Activer StudioLink sur une seule ligne.
-5. Le message attendu dans la barre d’état de Live est « Studio Link | Pont local pret. ». Rejoindre la séance et autoriser la lecture de Live. C’est l’apparition des pistes du bon Set sur le Mac qui confirme la liaison de bout en bout.
+3. Dans **Studio Link Élève → Réglages → Installer le pont**, sélectionner précisément **Remote Scripts**. Autoriser uniquement cet emplacement. La copie inclut les deux scripts Python. La clé de 32 octets est créée sur la machine. Une copie manuelle du code seul ne suffit pas.
+4. Relancer Live. Ouvrir les réglages avec **Ctrl + ,**, puis **Tempo & MIDI**, ou **Link, Tempo & MIDI** selon la version. Dans une ligne libre de la colonne **Surface de contrôle**, choisir **StudioLink**. Laisser **Entrée** et **Sortie** sur **Aucune** (*None*). Garder les autres contrôleurs inchangés. Activer StudioLink sur une seule ligne.
+5. Le message attendu dans la barre d’état de Live est « Studio Link | Pont local prêt. ». Rejoindre la séance et autoriser la lecture de Live. C’est l’apparition des pistes du bon Set sur le Mac qui confirme la liaison de bout en bout.
 
-| Système | Dossier à sélectionner si la bibliothèque est à son emplacement par défaut |
-| --- | --- |
-| Windows | `%USERPROFILE%\Documents\Ableton\User Library\Remote Scripts` |
-| macOS | `~/Music/Ableton/User Library/Remote Scripts` |
+Sous Windows, le chemin par défaut est généralement `%USERPROFILE%\Documents\Ableton\User Library\Remote Scripts`.
 
 Le dossier résultant doit contenir exactement cette arborescence avant le premier démarrage de Live.
 
@@ -55,7 +58,7 @@ Le script attend une connexion sur **127.0.0.1 TCP 39171** dès son chargement. 
 | Fader bloqué | Vérifier les droits temporaires, la sortie audio, le gel, l’automation et l’enregistrement. Après une réorganisation des pistes, attendre le prochain retour d’état. |
 | Installation différente détectée | L’installateur refuse d’écraser des scripts modifiés. Fermer Live. Déplacer uniquement l’ancienne copie de **StudioLink** hors de *Remote Scripts* vers un emplacement privé, puis relancer l’installation pour générer une nouvelle clé. |
 
-Pour désinstaller, arrêter le partage, remettre **Surface de contrôle** sur **Aucune**, fermer Live et retirer uniquement le sous-dossier `Remote Scripts/StudioLink` avec sa clé. Ne pas toucher aux autres scripts. Le retrait du pont ne désactive pas Link Audio.
+Pour désinstaller, arrêter le partage et utiliser **Réglages → Oublier la clé** dans Studio Link Élève. Dans Live, remettre **Surface de contrôle** sur **Aucune**, fermer Live et retirer uniquement le sous-dossier `Remote Scripts/StudioLink` avec sa clé. Ne pas toucher aux autres scripts. Le retrait du pont ne désactive pas Link Audio.
 
 ## Validation logicielle
 

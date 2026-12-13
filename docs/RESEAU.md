@@ -2,8 +2,10 @@
 
 ## Premier essai à domicile
 
+Utilisez **Studio Link Professeur** sur le Mac Apple Silicon et **Studio Link Élève** sur le PC Windows x64, tous deux en version 0.1.1. Le rôle ne se choisit plus dans l’application. Si le professeur utilise un PC Windows x64, installez-y l’édition Professeur et remplacez l’adresse du Mac par celle de ce PC pour toutes les étapes.
+
 1. Reliez les deux machines au même réseau privé de confiance. Évitez les réseaux invités qui isolent les appareils. Fermez les fenêtres contenant des informations personnelles avant de partager un écran.
-2. Sur le Mac professeur, ouvrez une séance en choisissant l’adresse IPv4 de l’interface Wi-Fi ou Ethernet reliée au PC. Si macOS demande l’accès au réseau local, autorisez Studio Link sur ce réseau.
+2. Sur le Mac professeur, ouvrez une séance en choisissant l’adresse IPv4 de l’interface Wi-Fi ou Ethernet reliée au PC. Si macOS demande l’accès au réseau local, autorisez Studio Link Professeur sur ce réseau. La réception des images du PC ne nécessite aucune permission de capture sur le Mac.
 3. Communiquez directement à l’élève l’adresse du Mac et le code affiché. Gardez le code privé. Il est valable cinq minutes et pour une seule tentative correctement authentifiée. Il change dès que la preuve de l’élève est validée, avant la décision du professeur.
 4. Sur le PC, indiquez un nom de poste non nominatif, l’adresse IPv4 du Mac et les 16 caractères du code. Majuscules et minuscules sont acceptées. Espaces et tirets sont facultatifs. Les caractères 0, 1, I et O sont exclus.
 5. Sur le Mac, vérifiez avec l’élève le nom du poste et l’adresse du PC. Acceptez uniquement la demande attendue dans les 60 secondes. En cas de doute, refusez la demande et renouvelez le code.
@@ -15,6 +17,7 @@ Pour chaque autre poste, recommencez avec le code en cours. Renouveler le code p
 
 | Symptôme | Vérification |
 | --- | --- |
+| L’application propose de rejoindre au lieu de créer une séance, ou inversement | Vérifiez le nom du programme et [lancez l’édition correspondant au poste](../README.md). |
 | Aucune adresse proposée | Vérifiez la connexion IPv4. Les adresses acceptées appartiennent à `10.0.0.0/8`, `172.16.0.0/12` ou `192.168.0.0/16`. La boucle locale `127.0.0.1` est réservée aux essais sur une seule machine. |
 | Le PC ne rejoint pas la séance | Vérifiez que le Mac héberge toujours la salle et que le PC utilise l’adresse de cette interface. Sur le Mac, vérifiez les autorisations relatives au réseau local et aux connexions entrantes de l’application. Le PC ouvre la connexion vers le port TCP 47381 du Mac. |
 | Plusieurs adresses possibles | Choisissez le réseau domestique. Une interface VPN ou virtuelle peut aussi avoir une IPv4 privée. L’application ne choisit pas le chemin réseau à votre place. |
@@ -38,7 +41,7 @@ N’ouvrez aucun port sur le routeur et ne désactivez pas le pare-feu. Un filtr
 
 ## Reproduire les vérifications
 
-Après `npm ci`, exécutez depuis la racine du dépôt la commande suivante.
+Après `npm ci --ignore-scripts`, exécutez depuis la racine du dépôt la commande suivante.
 
 ```sh
 npx --no-install tsx --test tests/lan.test.ts
