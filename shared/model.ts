@@ -35,12 +35,18 @@ const flag = z.boolean()
 const help = z.enum(['none', 'asked', 'seen'])
 const volume = { track: trackId, value: unit }
 export const studentMessage = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('pair') }),
   z.strictObject({ type: z.literal('status'), screen: flag, live: flag, grant: grant.nullable(), help }),
   z.strictObject({ type: z.literal('live'), data: liveSchema.nullable() }),
   z.strictObject({ type: z.literal('result'), request: grant, ok: flag }),
 ])
 export const teacherMessage = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('remaining'), ms: z.number().int().min(1).max(5_400_000) }),
+  z.strictObject({ type: z.literal('paired') }),
+  z.strictObject({
+    type: z.literal('remaining'),
+    setup: z.literal(true).optional(),
+    ms: z.number().int().min(1).max(5_400_000),
+  }),
   z.strictObject({ type: z.literal('seen') }),
   z.strictObject({ type: z.literal('focus'), enabled: flag }),
   z.strictObject({ type: z.literal('volume'), ...volume, grant, request: grant }),
@@ -53,6 +59,8 @@ export const actionSchema = z.discriminatedUnion('type', [
   action('rotate'),
   action('stop'),
   action('install'),
+  action('quickInstall'),
+  action('unpair'),
   action('screens'),
   action('screenReady'),
   action('screenOff'),
@@ -60,11 +68,13 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('agent'), enabled: flag }),
   z.strictObject({
     type: z.literal('host'),
+    mode: z.enum(['manual', 'setup', 'auto']).optional(),
     ip: z.string().max(15),
     room: z.string().trim().min(1).max(40),
   }),
   z.strictObject({
     type: z.literal('join'),
+    remember: z.boolean().optional(),
     ip: z.string().max(15),
     name: z.string().trim().min(1).max(40),
     code: z.string().max(48),
@@ -93,6 +103,9 @@ export interface Station extends Identity {
   data: Live | null
 }
 export interface State {
+  paired?: string[]
+  available?: boolean
+  automatic?: boolean
   phase: 'idle' | 'hosting' | 'joining' | 'waiting' | 'connected'
   ip: string
   room: string

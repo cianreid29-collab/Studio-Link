@@ -202,15 +202,24 @@ export function Settings() {
         </span>
       </div>
       <p>
-        Sur le PC élève, quittez Live. Dans sa bibliothèque utilisateur, créez le dossier{' '}
-        <b>Remote Scripts</b> s’il manque, puis sélectionnez-le ici. Gardez cette bibliothèque hors
-        synchronisation cloud.
+        Fermez Live. L’installation rapide utilise Documents → Ableton → User Library et crée le dossier
+        manquant. Pour une bibliothèque personnalisée, choisissez le dossier <b>Remote Scripts</b>. Gardez
+        cette bibliothèque hors synchronisation cloud.
       </p>
       <p>
         Relancez Live. Dans Réglages → Tempo &amp; MIDI, choisissez la surface de contrôle <b>StudioLink</b>
         , sans entrée ni sortie MIDI.
       </p>
       <div className="row wrap">
+        {!s.installed && (
+          <button
+            className="btn primary"
+            disabled={!s.native || s.live || busy}
+            onClick={() => run({ type: 'quickInstall' })}
+          >
+            Installation rapide
+          </button>
+        )}
         <button
           className="btn"
           disabled={!s.native || s.live || busy}
@@ -243,8 +252,8 @@ export function Settings() {
       </div>
       <p>
         {!s.canAgent ? 'Disponible dans l’application empaquetée sur Windows et macOS. ' : ''}À l’ouverture
-        de session, seule l’icône apparaît. Aucune connexion ni capture automatique. Ouvrez la fenêtre
-        depuis l’icône pour rejoindre une séance.
+        de session, l’icône apparaît. Un poste associé rejoint les cours ouverts à sa salle. Aucun écran ni
+        Set n’est partagé automatiquement.
       </p>
       <div className="info">
         <ShieldCheck />

@@ -1,3 +1,5 @@
+import { listen, rosterSchema } from './classroom.js'
+import { renameSync } from 'node:fs'
 import {
   app,
   BrowserWindow,
@@ -19,7 +21,7 @@ import { pathToFileURL } from 'node:url'
 import { actionSchema, emptyState, type State, type Response } from '../shared/model.js'
 import { canAct, resolveRole } from './edition.js'
 import { Session } from './session.js'
-import { installBridge } from './bridge.js'
+import { installBridge, defaultScripts } from './bridge.js'
 
 app.commandLine.appendSwitch('disable-background-networking')
 app.commandLine.appendSwitch('disable-component-update')
@@ -50,6 +52,7 @@ let bar: BrowserWindow | undefined
 let tray: Tray
 let closing = false
 let key = ''
+let announced = false
 let trayStatus = ''
 let choices: DesktopCapturerSource[] = []
 let permit: { source: DesktopCapturerSource; epoch: number; expires: number; used: boolean } | undefined
@@ -126,6 +129,11 @@ function render(s: State) {
       win.webContents.setBackgroundThrottling(!s.screen)
     win.webContents.send('state', s)
   }
+  if (student && s.phase === 'connected' && !announced) {
+    announced = true
+    if (s.automatic) show()
+  }
+  if (s.phase === 'idle') announced = false
   displayTray(s)
   if (!alive(bar)) return
   const active = s.screen || s.live
@@ -137,7 +145,11 @@ function render(s: State) {
       live: s.live,
       writeUntil: s.writeUntil,
     })
-    if (!bar.isVisible()) bar.showInactive()
+    if (!bar.isVisible()) {
+      const area = screen.getPrimaryDisplay().workArea
+      bar.setPosition(area.x + area.width - 320, area.y + area.height - 56)
+      bar.showInactive()
+    }
   } else if (bar.isVisible()) bar.hide()
 }
 function protect(w: BrowserWindow, indicator = false) {
@@ -179,10 +191,10 @@ function createWindow(indicator: boolean) {
       : asset('app-icon-soft-glass'),
     ...(indicator
       ? {
-          width: 374,
-          height: 52,
-          x: area.x + Math.round((area.width - 374) / 2),
-          y: area.y + 10,
+          width: 308,
+          height: 44,
+          x: area.x + area.width - 320,
+          y: area.y + area.height - 56,
           frame: false,
           skipTaskbar: true,
           resizable: false,
@@ -215,17 +227,22 @@ function createWindow(indicator: boolean) {
 function ensureConnected() {
   if (runtime.state.phase !== 'connected' || !alive(bar)) throw new Error('Aucune séance autorisée.')
 }
-async function install() {
+async function install(quick = false) {
   if (installBusy || runtime.state.live) throw new Error('Arrêtez d’abord le partage de Live.')
   installBusy = true
   try {
-    const target = await dialog.showOpenDialog(win, {
-      title: 'Choisissez le dossier Remote Scripts de votre bibliothèque utilisateur Live',
-      buttonLabel: 'Installer StudioLink ici',
-      properties: ['openDirectory', 'createDirectory'],
-    })
-    const dir = target.filePaths[0]
-    if (!dir || target.canceled) return
+    let dir: string | undefined
+    if (quick) {
+      dir = await defaultScripts(app.getPath('documents'))
+    } else {
+      const target = await dialog.showOpenDialog(win, {
+        title: 'Choisissez le dossier Remote Scripts de votre bibliothèque utilisateur Live',
+        buttonLabel: 'Installer StudioLink ici',
+        properties: ['openDirectory', 'createDirectory'],
+      })
+      dir = target.filePaths[0]
+      if (!dir || target.canceled) return
+    }
     const source = join(app.isPackaged ? process.resourcesPath : join(root, 'bridge'), 'StudioLink')
     const k = await installBridge(source, dir)
     if (runtime.state.live) throw new Error('Réessayez après avoir arrêté le partage de Live.')
@@ -319,6 +336,24 @@ function wire() {
         revision = revocation
       const expired = () => epoch !== runtime.epoch || revision !== revocation
       switch (a.type) {
+        case 'quickInstall':
+          await install(true)
+          break
+        case 'unpair':
+          if (
+            (
+              await dialog.showMessageBox(win, {
+                type: 'question',
+                message: student ? 'Oublier le professeur associé ?' : 'Oublier tous les postes associés ?',
+                buttons: ['Annuler', 'Oublier'],
+                defaultId: 0,
+                cancelId: 0,
+              })
+            ).response === 1 &&
+            !expired()
+          )
+            await runtime.act(a)
+          break
         case 'install':
           await install()
           break
@@ -447,7 +482,33 @@ async function start() {
   wire()
   gear = loginEnabled()
   runtime.configure(key, gear, canAgent)
-  powerMonitor.on('lock-screen', () => leave('Séance fermée au verrouillage.'))
+  if ((isWin || isMac) && safeStorage.isEncryptionAvailable()) {
+    const file = join(profile, 'classroom.bin')
+    let entries: import('./classroom.js').Roster = []
+    try {
+      if (existsSync(file))
+        entries = rosterSchema.parse(JSON.parse(safeStorage.decryptString(readFileSync(file))))
+      runtime.vault = {
+        read: () => entries,
+        save(next) {
+          rosterSchema.parse(next)
+          writeFileSync(file + '.tmp', safeStorage.encryptString(JSON.stringify(next)), { mode: 0o600 })
+          renameSync(file + '.tmp', file)
+          entries = next
+        },
+      }
+      runtime.refreshPairing()
+    } catch {
+      runtime.notice('Associations illisibles. Utilisez le code manuel.')
+    }
+  }
+  powerMonitor.on('lock-screen', () => {
+    runtime.listening = false
+    leave('Séance fermée au verrouillage.')
+  })
+  powerMonitor.on('unlock-screen', () => {
+    runtime.listening = true
+  })
   powerMonitor.on('suspend', () => leave('Séance fermée avant la mise en veille.'))
   if (student) {
     screen.on('display-removed', stop)
@@ -463,6 +524,15 @@ async function start() {
   const hidden =
     gear && (isWin ? process.argv.includes('--studio-agent') : app.getLoginItemSettings().wasOpenedAtLogin)
   if (!hidden) show()
+  if (student && runtime.vault) {
+    const close = listen(
+      (packet, ip) => {
+        if (!closing) runtime.discover(packet, ip)
+      },
+      () => runtime.notice('Détection indisponible. Utilisez le code manuel.'),
+    )
+    app.once('before-quit', close)
+  }
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()

@@ -8,6 +8,8 @@ import { generate } from 'selfsigned'
 export const LAN_PORT = 47381
 
 export interface Peer {
+  pairingKey?: () => string
+  trustedName?: string
   readonly id: string
   readonly ip: string
   readonly name: string
@@ -23,6 +25,7 @@ export interface Events {
   onClose(peer: Peer, reason: string): void
 }
 export interface Teacher extends Events {
+  tickets?: Map<string, string>
   onPending(peer: Peer): void
   onPendingClosed?(id: string): void
   onCode(code: string): void
@@ -170,7 +173,7 @@ function budget(perSecond: number) {
 
 interface HostHooks {
   events: Teacher
-  redeem(s: TLSSocket, proofBytes: Buffer): Buffer | undefined
+  redeem(s: TLSSocket, proofBytes: Buffer, peer: Peer): Buffer | undefined
   remove(id: string): void
 }
 interface Client {
@@ -230,6 +233,8 @@ function channel(socket: TLSSocket, ip: string, events: Events, side: Client | H
   }
 
   const peer: Peer = {
+    pairingKey: () =>
+      socket.exportKeyingMaterial(32, 'EXPORTER-Studio-Link-Pair-v2', Buffer.alloc(0)).toString('hex'),
     id,
     ip,
     get name() {
@@ -313,7 +318,7 @@ function channel(socket: TLSSocket, ip: string, events: Events, side: Client | H
   function receive(type: number, body: Buffer) {
     switch (type) {
       case kinds.student: {
-        const response = host!.redeem(socket, body)
+        const response = host!.redeem(socket, body, peer)
         if (!response) return finish(wrongCode)
         phase = 'name'
         write(kinds.teacher, response)
@@ -333,6 +338,7 @@ function channel(socket: TLSSocket, ip: string, events: Events, side: Client | H
         } catch {
           return finish(invalid)
         }
+        if (peer.trustedName && name !== peer.trustedName) return finish(invalid)
         if (write(kinds.waiting)) enter('pending')
         return
       case kinds.waiting:
@@ -420,9 +426,16 @@ function channel(socket: TLSSocket, ip: string, events: Events, side: Client | H
 
 const tlsVersion = { minVersion: 'TLSv1.3', maxVersion: 'TLSv1.3' } as const
 
-export function joinRoom(host: string, code: string, name: string, events: Events, port = LAN_PORT): Peer {
+export function joinRoom(
+  host: string,
+  code: string,
+  name: string,
+  events: Events,
+  port = LAN_PORT,
+  ticket?: string,
+): Peer {
   checkAddress(host, port, false)
-  const client = { code: normalizeCode(code), name: nameOf(name) }
+  const client = { code: ticket ?? normalizeCode(code), name: nameOf(name) }
   // An ephemeral certificate has no public CA. Authenticate the *channel*
   // using the one-time code before sending even the student name.
   const socket = connect({ host, port, ...tlsVersion, rejectUnauthorized: false })
@@ -460,7 +473,15 @@ export async function hostRoom(host: string, events: Teacher, port = LAN_PORT): 
   }
   const hooks: HostHooks = {
     events,
-    redeem(socket, bytes) {
+    redeem(socket, bytes, peer) {
+      if (closed) return
+      for (const [secret, name] of events.tickets ?? []) {
+        const expected = proof(socket, secret, 'student')
+        if (expected && timingSafeEqual(expected, bytes)) {
+          peer.trustedName = name
+          return proof(socket, secret, 'teacher')
+        }
+      }
       if (closed) return
       if (performance.now() >= validUntil) {
         rotate()

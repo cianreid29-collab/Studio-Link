@@ -1486,9 +1486,14 @@ dialog .end {
   height: 100vh;
   background: #17242f;
   justify-content: space-between;
-  padding: 7px 10px 7px 15px;
+  padding: 4px 6px;
+  gap: 6px;
   border: 1px solid #5a85b1;
   app-region: drag;
+}
+.indicator .app-icon {
+  width: 28px;
+  filter: none;
 }
 .indicator .btn {
   min-height: 32px;
@@ -1502,7 +1507,7 @@ dialog .end {
 }
 .indicator strong {
   flex: 1;
-  font-size: 13px;
+  font-size: 12px;
 }
 @media (min-width: 1550px) {
   .workspace {

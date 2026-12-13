@@ -21,6 +21,8 @@ const permissions: Record<Action['type'], Role | 'both'> = {
   seen: 'teacher',
   volume: 'teacher',
   install: 'student',
+  quickInstall: 'student',
+  unpair: 'both',
   agent: 'student',
   forget: 'student',
   join: 'student',

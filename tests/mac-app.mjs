@@ -19,6 +19,7 @@ try {
   assert.equal(await button('Rejoindre une séance').count(), 0)
   await button('Créer une séance').click()
   await page.getByLabel('Nom de la salle').waitFor()
+  await page.getByLabel('Accès des postes').selectOption('setup')
   console.log('Accueil Professeur et formulaire de séance validés sur Mac ARM64.')
 } finally {
   await app.close()

@@ -1,3 +1,4 @@
+import { announce, identify, lesson, ticket, type Vault } from './classroom.js'
 import { randomBytes } from 'node:crypto'
 import {
   emptyState,
@@ -43,12 +44,48 @@ export class Session {
   private writing = false
   private lastWrite = 0
   private noticeId = 0
+  private stopAds?: () => void
+  private offered = new Set<string>()
+  private enroll = false
+  private attempted = ''
+  private blocked = new Set<string>()
+  private cooldown = 0
+  private tickets = new Map<string, string>()
+  vault?: Vault
+  listening = true
+  refreshPairing() {
+    this.update({ available: !!this.vault, paired: this.vault?.read().map((e) => e.name) ?? [] })
+  }
+  discover(packet: Buffer, ip: string) {
+    if (!this.listening || this.state.phase !== 'idle' || this.opening || Date.now() < this.cooldown) return
+    const saved = this.vault?.read()[0]
+    if (!saved) return
+    const id = identify(packet, ip, saved.key)
+    if (!id || this.blocked.has(id)) return
+    this.cooldown = Date.now() + 6000
+    this.attempted = id
+    this.join(ip, '', saved.name, false, ticket(saved.key, id))
+  }
+  private remember(peer: Peer) {
+    if (!this.vault || !peer.pairingKey) return
+    try {
+      const entries =
+        this.state.phase === 'hosting' ? this.vault.read().filter((e) => e.name !== peer.name) : []
+      this.vault.save([...entries, { name: peer.name, key: peer.pairingKey() }])
+      this.refreshPairing()
+      this.notice('Association enregistrée pour ' + peer.name + '.')
+      return true
+    } catch {
+      this.notice('Association impossible. Utilisez le code manuel.')
+    }
+  }
 
   constructor(
     private readonly emit: (state: State) => void,
     private readonly frame: (image: Frame) => void,
     private readonly port = LAN_PORT,
     private readonly bridgePort = 39171,
+    private readonly broadcast = announce,
   ) {}
   get portNumber() {
     return this.room?.port ?? this.port
@@ -87,6 +124,12 @@ export class Session {
   }
   leave(reason = '') {
     ++this.generation
+    this.stopAds?.()
+    this.stopAds = undefined
+    this.tickets.clear()
+    this.offered.clear()
+    this.enroll = false
+    this.attempted = ''
     clearTimeout(this.writeExpiry)
     clearTimeout(this.expiry)
     const { agent, canAgent, installed } = this.state
@@ -102,14 +145,26 @@ export class Session {
     this.peers.clear()
     this.writing = false
     this.lastWrite = 0
-    this.state = { ...emptyState, native: true, ips: lanAddresses(), agent, canAgent, installed }
+    this.state = {
+      ...emptyState,
+      native: true,
+      ips: lanAddresses(),
+      agent,
+      canAgent,
+      installed,
+      paired: this.state.paired,
+      available: this.state.available,
+    }
     peer?.close()
     room?.close()
     bridge?.stop()
     this.notice(reason)
   }
-  private async host(ip: string, room: string) {
+  private async host(ip: string, room: string, mode = 'manual') {
     requireState(this.state.phase === 'idle' && !this.opening)
+    const id = lesson()
+    const roster = mode === 'auto' ? (this.vault?.read() ?? []) : []
+    this.tickets = new Map(roster.map((entry) => [ticket(entry.key, id), entry.name]))
     this.opening = true
     const gen = ++this.generation
     const current = () => gen === this.generation
@@ -118,11 +173,21 @@ export class Session {
       const server = await hostRoom(
         ip,
         {
+          tickets: this.tickets,
           onCode: (code) => {
             if (current()) this.update({ code })
           },
           onPending: (peer) => {
             if (!current()) return peer.close()
+            if (peer.trustedName) {
+              if (
+                this.state.stations.some((p) => p.name === peer.name) ||
+                ![...this.tickets.values()].includes(peer.name)
+              )
+                return peer.close()
+              this.room?.accept(peer.id)
+              return
+            }
             this.update({ pending: [...this.state.pending, identity(peer)] })
           },
           onPendingClosed: (id) => {
@@ -131,8 +196,10 @@ export class Session {
           onOpen: (peer) => {
             if (!current()) return peer.close()
             this.peers.set(peer.id, peer)
+            if (mode === 'setup') this.offered.add(peer.id)
             peer.send({
               type: 'remaining',
+              ...(mode === 'setup' ? { setup: true } : {}),
               ms: Math.min(duration, Math.max(1, this.state.expires - Date.now())),
             })
             this.update({
@@ -160,6 +227,7 @@ export class Session {
           },
           onClose: (peer) => {
             if (!current()) return
+            this.offered.delete(peer.id)
             this.peers.delete(peer.id)
             this.grants.delete(peer.id)
             this.cancelRequests(peer.id)
@@ -177,7 +245,18 @@ export class Session {
       )
       if (!current()) return server.close()
       this.room = server
-      this.update({ phase: 'hosting', ip, room, code: server.code, expires: this.startClock() })
+      if (roster.length)
+        this.stopAds = this.broadcast(ip, id, roster, () => {
+          if (current()) this.notice('Diffusion indisponible. Utilisez le code manuel.')
+        })
+      this.update({
+        phase: 'hosting',
+        automatic: mode === 'auto',
+        ip,
+        room,
+        code: server.code,
+        expires: this.startClock(),
+      })
     } catch {
       throw new Error(
         'Impossible d’ouvrir la salle. Vérifiez l’adresse réseau et la disponibilité du port 47381.',
@@ -192,6 +271,11 @@ export class Session {
     if (!station || !parsed.success) return peer.close()
     const m = parsed.data
     const next = { ...station }
+    if (m.type === 'pair') {
+      if (!this.offered.delete(peer.id)) return peer.close()
+      if (this.remember(peer)) peer.send({ type: 'paired' })
+      return
+    }
     if (m.type === 'result') {
       const cmd = this.requests.get(m.request)
       if (!cmd || cmd.owner !== peer.id) return
@@ -219,7 +303,7 @@ export class Session {
     this.update({ stations: this.state.stations.map((s) => (s === station ? next : s)) })
     if (next.help === 'asked' && station.help !== 'asked') this.notice(next.name + ' demande de l’aide.')
   }
-  private join(ip: string, code: string, name: string) {
+  private join(ip: string, code: string, name: string, remember = false, secret?: string) {
     requireState(this.state.phase === 'idle' && !this.opening)
     const gen = ++this.generation
     const current = () => gen === this.generation
@@ -233,6 +317,8 @@ export class Session {
         },
         onOpen: () => {
           if (!current()) return
+          if (secret) this.blocked.add(this.attempted)
+          this.enroll = remember
           this.update({ phase: 'connected', expires: this.startClock() })
           this.status()
         },
@@ -244,8 +330,9 @@ export class Session {
         },
       },
       this.port,
+      secret,
     )
-    this.update({ phase: 'joining', name, ip })
+    this.update({ phase: 'joining', automatic: !!secret, name, ip })
   }
   private status() {
     const { screen, live, help, phase } = this.state
@@ -255,7 +342,20 @@ export class Session {
     const parsed = teacherMessage.safeParse(raw)
     if (!parsed.success) return peer.close()
     const m = parsed.data
+    if (m.type === 'paired') {
+      if (!this.enroll) return peer.close()
+      this.enroll = false
+      this.remember(peer)
+      return
+    }
     if (m.type === 'remaining') {
+      if (this.enroll) {
+        if (m.setup) peer.send({ type: 'pair' })
+        else {
+          this.enroll = false
+          this.notice('Association non enregistrée. Choisissez Préparer la salle côté professeur.')
+        }
+      }
       // Un pair distant ne peut jamais prolonger la séance locale.
       if (m.ms < this.state.expires - Date.now()) this.update({ expires: this.startClock(m.ms) })
     } else if (m.type === 'seen') {
@@ -380,9 +480,14 @@ export class Session {
         this.leave()
         return
       case 'host':
-        return this.host(a.ip, a.room)
+        return this.host(a.ip, a.room, a.mode)
       case 'join':
-        return this.join(a.ip, a.code, a.name)
+        return this.join(a.ip, a.code, a.name, a.remember)
+      case 'unpair':
+        requireState(this.state.phase === 'idle' && this.vault && !this.opening)
+        this.vault!.save([])
+        this.refreshPairing()
+        return
       case 'stop':
         this.stop()
         return
@@ -397,7 +502,9 @@ export class Session {
         return
       case 'remove':
         requireState(this.peers.has(a.id))
-        this.peers.get(a.id)?.close()
+        const removed = this.peers.get(a.id)
+        for (const [key, name] of this.tickets) if (name === removed?.name) this.tickets.delete(key)
+        removed?.close()
         return
       case 'focus':
         requireState(this.room && (!a.id || this.peers.has(a.id)))

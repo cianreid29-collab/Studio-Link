@@ -22,7 +22,10 @@ import { useEntrance, Wave } from './Motion'
 
 function Form({ host, back }: { host: boolean; back: () => void }) {
   const { s, act, notice } = useStudio()
-  const [name, setName] = useState(host ? 'Salle de musique' : 'PC 01')
+  const [name, setName] = useState(host ? 'Salle de musique' : (s.paired?.[0] ?? 'PC 01'))
+  const [mode, setMode] = useState<'manual' | 'auto' | 'setup'>(
+    host && s.paired?.length ? 'auto' : 'manual',
+  )
   const [ip, setIp] = useState(host ? (s.ips[0] ?? '') : '')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -34,8 +37,14 @@ function Form({ host, back }: { host: boolean; back: () => void }) {
     try {
       const res = await act(
         host
-          ? { type: 'host', ip, room: name.trim() }
-          : { type: 'join', ip: ip.trim(), name: name.trim(), code: code.trim() },
+          ? { type: 'host', mode, ip, room: name.trim() }
+          : {
+              type: 'join',
+              remember: mode === 'setup',
+              ip: ip.trim(),
+              name: name.trim(),
+              code: code.trim(),
+            },
       )
       if (!res.ok) notice(res.error)
     } finally {
@@ -120,13 +129,31 @@ function Form({ host, back }: { host: boolean; back: () => void }) {
               </label>
             </>
           )}
+          {s.available && (
+            <label>
+              {host ? 'Accès des postes' : 'Prochaines séances'}
+              <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+                <option value="manual">Code uniquement</option>
+                <option value="setup">
+                  {host ? 'Préparer la salle' : 'Associer ce poste à ce professeur'}
+                </option>
+                {host && !!s.paired?.length && (
+                  <option value="auto">Postes associés ({s.paired.length})</option>
+                )}
+              </select>
+            </label>
+          )}
         </fieldset>
         <div className="info">
           <LockKeyhole />
           <span>
-            {host
-              ? 'Les postes doivent présenter un code unique. Vous validez chaque entrée.'
-              : 'Votre nom de poste et votre adresse seront visibles. Le partage de l’écran et de Live reste désactivé.'}
+            {mode === 'setup'
+              ? 'Choisissez la préparation des deux côtés. Un même nom remplace l’ancienne association. Aucun partage automatique.'
+              : mode === 'auto'
+                ? 'Tous les postes associés pourront rejoindre ce cours. Le code reste disponible.'
+                : host
+                  ? 'Les postes doivent présenter un code unique. Vous validez chaque entrée.'
+                  : 'Votre nom de poste et votre adresse seront visibles. Le partage de l’écran et de Live reste désactivé.'}
           </span>
         </div>
         {waiting ? (
@@ -213,6 +240,20 @@ export function Welcome({ launch }: { launch: () => void }) {
                   : 'Accompagnez vos élèves en direct dans Ableton Live.'}
               </p>
             </div>
+          )}
+          {!!s.paired?.length && (
+            <p className="hint">
+              {student
+                ? s.paired[0] + ' · Détection du professeur activée'
+                : s.paired.length + ' poste(s) associé(s)'}{' '}
+              <button
+                className="btn ghost"
+                style={{ display: 'inline-flex' }}
+                onClick={() => act({ type: 'unpair' })}
+              >
+                Oublier
+              </button>
+            </p>
           )}
           <div className="launch-actions">
             {native && (

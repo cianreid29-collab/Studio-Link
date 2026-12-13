@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import test, { type TestContext } from 'node:test'
 import { startLiveHost } from './live-host.js'
-import { installBridge, LiveBridge } from '../electron/bridge.js'
+import { defaultScripts, installBridge, LiveBridge } from '../electron/bridge.js'
 import type { Live } from '../shared/model.js'
 
 const options = { timeout: 8000 }
@@ -251,3 +251,17 @@ test(
     assert.deepEqual(issues, [])
   },
 )
+
+test('Installation rapide dans une bibliothèque locale existante uniquement', async (t) => {
+  const { temp } = await folders(t)
+  await assert.rejects(defaultScripts(temp))
+  const path = join(temp, 'Ableton', 'User Library')
+  await mkdir(path, { recursive: true })
+  const scripts = await defaultScripts(temp)
+  assert.equal(scripts, join(path, 'Remote Scripts'))
+  const key = await installBridge(source, scripts)
+  assert.equal(await installBridge(source, await defaultScripts(temp)), key)
+  const sync = join(temp, 'OneDrive - collège')
+  await mkdir(join(sync, 'Ableton', 'User Library'), { recursive: true })
+  await assert.rejects(defaultScripts(sync))
+})

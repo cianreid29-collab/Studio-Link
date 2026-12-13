@@ -236,6 +236,14 @@ if (!process.send) {
     const bar = apps[1].windows().find((w) => w !== pupil)
     await bar.getByText('Écran · Live · Volumes').waitFor()
     assert.equal(await bar.evaluate(() => window.studio.role), 'student')
+    const bounds = await apps[1].evaluate(({ BrowserWindow, screen }) => {
+      const w = BrowserWindow.getAllWindows().find((w) => w.isAlwaysOnTop())
+      return { box: w.getBounds(), area: screen.getPrimaryDisplay().workArea }
+    })
+    assert.equal(bounds.box.x + bounds.box.width, bounds.area.x + bounds.area.width - 12)
+    assert.equal(bounds.box.y + bounds.box.height, bounds.area.y + bounds.area.height - 12)
+    assert.ok(await bar.locator('.indicator strong').evaluate((el) => el.scrollHeight <= 32))
+    assert.ok(await bar.locator('.indicator img').isVisible())
     await click(bar, 'Arrêter')
     await prof.getByText('Écran non partagé').waitFor()
     await prof.getByText('Session non partagée').waitFor()

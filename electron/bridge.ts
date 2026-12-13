@@ -288,3 +288,23 @@ export async function installBridge(sourceDir: string, remoteScriptsDir: string)
     )
   }
 }
+
+export async function defaultScripts(documents: string) {
+  const library = join(documents, 'Ableton', 'User Library')
+  const scripts = join(library, 'Remote Scripts')
+  try {
+    if (/onedrive|dropbox|google drive|icloud/i.test(documents)) throw Error()
+    await realDirectory(library)
+    try {
+      await mkdir(scripts, { mode: 0o700 })
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
+    }
+    await realDirectory(scripts)
+    return scripts
+  } catch {
+    throw Error(
+      'Bibliothèque locale standard introuvable ou synchronisée. Choisissez manuellement un dossier privé.',
+    )
+  }
+}

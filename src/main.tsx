@@ -6,11 +6,11 @@ import { Welcome } from './Welcome'
 import { Student } from './Student'
 import { Teacher, receiveFrame } from './Teacher'
 import {
+  AppIcon,
   AudioGuide,
   Confirm,
   Context,
   Dialog,
-  Dot,
   Invite,
   Settings,
   ScreenPicker,
@@ -39,7 +39,7 @@ function Indicator() {
   }, [])
   return (
     <div className="indicator">
-      <Dot color={s.writeUntil ? 'purple' : 'blue'} />
+      <AppIcon />
       <strong>
         {s.writeUntil
           ? s.screen
@@ -80,7 +80,7 @@ function App() {
     const unbind = native.subscribe((state) => {
       syncCapture(state)
       if (lastPhase.current !== state.phase) {
-        modal(state.phase === 'hosting' ? 'invite' : null)
+        modal(state.phase === 'hosting' && !state.automatic ? 'invite' : null)
         setError('')
         notice('')
         lastPhase.current = state.phase
