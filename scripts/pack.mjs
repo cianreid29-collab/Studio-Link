@@ -1,7 +1,18 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { copyFile, cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import {
+  copyFile,
+  cp,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { extractFile } from '@electron/asar'
@@ -36,11 +47,12 @@ async function prepareApp() {
         if (stat.isSymbolicLink()) throw new Error('Lien inattendu dans ' + path)
         if (stat.isDirectory()) return !['test', 'tests', 'examples', 'src'].includes(name)
         if (dir === 'dist') {
-          return /^(NOTICES\.txt|(?:electron|shared)\/.+\.[cm]?js|brand\/.+\.png|ui\/.+\.(?:html|css|js|woff2|svg|png))$/i
-            .test(relative(dir, path).replaceAll('\\', '/'))
+          return /^(NOTICES\.txt|(?:electron|shared)\/.+\.[cm]?js|brand\/.+\.png|ui\/.+\.(?:html|css|js|woff2|svg|png))$/i.test(
+            relative(dir, path).replaceAll('\\', '/'),
+          )
         }
         return /^(?:.+\.[cm]?js|package\.json|(?:license|copyrightnotice)(?:\.txt)?)$/i.test(name)
-      }
+      },
     })
   }
 }
@@ -72,8 +84,8 @@ async function cleanElectronPlist({ buildPath }) {
 // assistant renommé, puis le conteneur, sans certificat et sans horodatage réseau.
 async function signLocally(bundle) {
   const frameworks = join(bundle, 'Contents', 'Frameworks')
-  const helpers = (await readdir(frameworks)).filter(n => n.endsWith('.app'))
-  for (const path of [...helpers.map(name => join(frameworks, name)), bundle]) {
+  const helpers = (await readdir(frameworks)).filter((n) => n.endsWith('.app'))
+  for (const path of [...helpers.map((name) => join(frameworks, name)), bundle]) {
     execFileSync('codesign', ['--force', '--sign', '-', '--timestamp=none', path])
   }
   execFileSync('codesign', ['--verify', '--deep', '--strict', bundle])
@@ -108,8 +120,12 @@ try {
     appVersion: pkg.version,
     appBundleId: 'org.studiolink.classroom',
     appCategoryType: 'public.app-category.education',
-    dir: app, out, platform, arch,
-    tmpdir: scratch, overwrite: true,
+    dir: app,
+    out,
+    platform,
+    arch,
+    tmpdir: scratch,
+    overwrite: true,
     electronVersion: pkg.devDependencies.electron,
     download: { checksums, cacheRoot: resolve('work/cache/electron'), tempDirectory: scratch },
     asar: true,
@@ -119,16 +135,21 @@ try {
     afterExtract: mac ? [cleanElectronPlist] : [],
     extendInfo: {
       NSLocalNetworkUsageDescription: 'Ouvrir ou rejoindre une séance Studio Link sur votre réseau local.',
-      NSScreenCaptureUsageDescription: 'Partager l’écran choisi avec le professeur pendant la séance autorisée.'
-    }
+      NSScreenCaptureUsageDescription:
+        'Partager l’écran choisi avec le professeur pendant la séance autorisée.',
+    },
   })
   if (!folder) throw new Error('Paquet non produit. Pour macOS, relancer la construction sur le Mac.')
   const bundle = join(folder, pkg.productName + '.app')
   const resources = mac ? join(bundle, 'Contents/Resources') : join(folder, 'resources')
   const asar = join(resources, 'app.asar')
   for (const file of [
-    pkg.main, 'dist/electron/preload.cjs', 'dist/ui/index.html', 'dist/NOTICES.txt',
-    'dist/brand/app-icon-soft-glass.png', 'dist/brand/tray-idle.png'
+    pkg.main,
+    'dist/electron/preload.cjs',
+    'dist/ui/index.html',
+    'dist/NOTICES.txt',
+    'dist/brand/app-icon-soft-glass.png',
+    'dist/brand/tray-idle.png',
   ]) {
     if (!extractFile(asar, file).length) throw new Error('Fichier manquant ou vide dans ASAR : ' + file)
   }
@@ -142,14 +163,15 @@ try {
     ['bridge/StudioLink/server.py', 'StudioLink/server.py'],
     ['assets/brand/studio-link.ico', 'brand/studio-link.ico'],
     ['assets/brand/studio-link.icns', 'brand/studio-link.icns'],
-    ['dist/NOTICES.txt', 'NOTICES.txt']
+    ['dist/NOTICES.txt', 'NOTICES.txt'],
   ]) {
     if (!(await readFile(source)).equals(await readFile(join(resources, target)))) {
       throw new Error('Ressource absente ou altérée : ' + target)
     }
   }
   if (mac && process.platform === 'darwin') await signLocally(bundle)
-  if (mac && process.platform !== 'darwin') console.warn('Mac sans signature locale. Reconstruire sur macOS avant essai.')
+  if (mac && process.platform !== 'darwin')
+    console.warn('Mac sans signature locale. Reconstruire sur macOS avant essai.')
   await archive(folder)
 } finally {
   await rm(scratch, { recursive: true, force: true })

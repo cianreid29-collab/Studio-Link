@@ -1,295 +1,463 @@
 import {
-  app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage,
-  powerMonitor, safeStorage, screen, session, Tray, type DesktopCapturerSource
-} from 'electron';
-import {readFileSync,writeFileSync,existsSync,unlinkSync} from 'node:fs';
-import {join} from 'node:path';
-import {pathToFileURL} from 'node:url';
-import {actionSchema, emptyState, type State, type Response} from '../shared/model.js';
-import {Session} from './session.js';
-import {installBridge} from './bridge.js';
+  app,
+  BrowserWindow,
+  desktopCapturer,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  powerMonitor,
+  safeStorage,
+  screen,
+  session,
+  Tray,
+  type DesktopCapturerSource,
+} from 'electron'
+import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { actionSchema, emptyState, type State, type Response } from '../shared/model.js'
+import { Session } from './session.js'
+import { installBridge } from './bridge.js'
 
-const root=app.getAppPath();
-const ui=join(root,'dist','ui','index.html');
-const secretFile=join(app.getPath('userData'),'live-key.bin');
-const isWin=process.platform==='win32';
-const isMac=process.platform==='darwin';
-const canAgent=app.isPackaged&&(isWin||isMac);
-const loginArgs=isWin?['--studio-agent']:[];
-const loginEnabled=()=>canAgent&&app.getLoginItemSettings({args:loginArgs}).openAtLogin;
-const asset=(file:string)=>join(root,'dist','brand',file+'.png');
-let win:BrowserWindow;
-let bar:BrowserWindow;
-let tray:Tray;
-let closing=false;
-let key='';
-let trayStatus='';
-let choices:DesktopCapturerSource[]=[];
-let permit:{source:DesktopCapturerSource;epoch:number;expires:number;used:boolean}|undefined;
-let lastFrame=0;
-let gear=false;
-let installBusy=false;
-const runtime=new Session(render,frame=>{
-  if(alive(win))win.webContents.send('image',frame);
-});
-function alive(w:BrowserWindow|undefined){
-  return w&&!w.isDestroyed()&&!w.webContents.isDestroyed()&&!w.webContents.isCrashed();
+app.commandLine.appendSwitch('disable-background-networking')
+app.commandLine.appendSwitch('disable-component-update')
+app.commandLine.appendSwitch('disable-domain-reliability')
+const root = app.getAppPath()
+const ui = join(root, 'dist', 'ui', 'index.html')
+const secretFile = join(app.getPath('userData'), 'live-key.bin')
+const isWin = process.platform === 'win32'
+const isMac = process.platform === 'darwin'
+const canAgent = app.isPackaged && (isWin || isMac)
+const loginArgs = isWin ? ['--studio-agent'] : []
+const loginEnabled = () => canAgent && app.getLoginItemSettings({ args: loginArgs }).openAtLogin
+const asset = (file: string) => join(root, 'dist', 'brand', file + '.png')
+let win: BrowserWindow
+let bar: BrowserWindow
+let tray: Tray
+let closing = false
+let key = ''
+let trayStatus = ''
+let choices: DesktopCapturerSource[] = []
+let permit: { source: DesktopCapturerSource; epoch: number; expires: number; used: boolean } | undefined
+let lastFrame = 0
+let gear = false
+let installBusy = false
+let revocation = 0
+const runtime = new Session(render, (frame) => {
+  if (alive(win)) win.webContents.send('image', frame)
+})
+function alive(w: BrowserWindow | undefined) {
+  return w && !w.isDestroyed() && !w.webContents.isDestroyed() && !w.webContents.isCrashed()
 }
-function show(){
-  if(!alive(win))return;
-  if(win.isMinimized())win.restore();
-  win.show();win.focus();
+function show() {
+  if (!alive(win)) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
 }
-function stop(){
-  permit=undefined;
-  choices=[];
-  runtime.stop();
+function revoke() {
+  ++revocation
+  permit = undefined
+  choices = []
+  if (alive(win)) win.webContents.send('revoke')
 }
-function leave(reason=''){
-  permit=undefined;
-  choices=[];
-  runtime.leave(reason);
+function stop() {
+  revoke()
+  runtime.stop()
 }
-function displayTray(s:State){
-  const active=s.screen||s.live;
-  const icon=s.writeUntil?'intervention':active?'sharing':s.phase==='idle'?'idle':'ready';
-  const status=s.writeUntil?'Volumes autorisés':active?[s.screen?'Écran partagé':'',s.live?'Live partagé':''].filter(Boolean).join(' · '):
-    s.phase==='idle'?'En attente · Aucun partage':s.phase==='hosting'?'Professeur · Séance ouverte':'Élève · Aucun partage';
-  if(!tray||tray.isDestroyed()||trayStatus===status)return;
-  trayStatus=status;
-  const img=nativeImage.createFromPath(asset('tray-'+icon)).resize({height:isMac?19:22});
-  tray.setImage(img);
-  tray.setToolTip('Studio Link · '+status);
-  tray.setContextMenu(Menu.buildFromTemplate([
-    {label:status,enabled:false},
-    {label:'Afficher Studio Link',click:show},
-    {label:'Arrêter les partages Studio Link',enabled:active,click:stop},
-    {label:'Quitter la séance',enabled:s.phase!=='idle',click:()=>leave('Séance quittée. Coupez aussi Link Audio dans Live.')},
-    {type:'separator'},{label:'Quitter Studio Link',click:()=>app.quit()}
-  ]));
+function leave(reason = '') {
+  revoke()
+  runtime.leave(reason)
 }
-function render(s:State){
-  if(s.phase!=='connected'){choices=[];permit=undefined}
-  if(alive(win))win.webContents.send('state',s);
-  displayTray(s);
-  if(!alive(bar))return;
-  const active=s.screen||s.live;
-  if(active){
+function displayTray(s: State) {
+  const active = s.screen || s.live
+  const icon = s.writeUntil ? 'intervention' : active ? 'sharing' : s.phase === 'idle' ? 'idle' : 'ready'
+  const status = s.writeUntil
+    ? 'Volumes autorisés'
+    : active
+      ? [s.screen ? 'Écran partagé' : '', s.live ? 'Live partagé' : ''].filter(Boolean).join(' · ')
+      : s.phase === 'idle'
+        ? 'En attente · Aucun partage'
+        : s.phase === 'hosting'
+          ? 'Professeur · Séance ouverte'
+          : 'Élève · Aucun partage'
+  if (!tray || tray.isDestroyed() || trayStatus === status) return
+  trayStatus = status
+  const img = nativeImage.createFromPath(asset('tray-' + icon)).resize({ height: isMac ? 19 : 22 })
+  tray.setImage(img)
+  tray.setToolTip('Studio Link · ' + status)
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: status, enabled: false },
+      { label: 'Afficher Studio Link', click: show },
+      { label: 'Arrêter les partages Studio Link', enabled: active, click: stop },
+      {
+        label: 'Quitter la séance',
+        enabled: s.phase !== 'idle',
+        click: () => leave('Séance quittée. Coupez aussi Link Audio dans Live.'),
+      },
+      { type: 'separator' },
+      { label: 'Quitter Studio Link', click: () => app.quit() },
+    ]),
+  )
+}
+function render(s: State) {
+  if (s.phase !== 'connected') {
+    choices = []
+    permit = undefined
+  }
+  if (alive(win)) win.webContents.send('state', s)
+  displayTray(s)
+  if (!alive(bar)) return
+  const active = s.screen || s.live
+  if (active) {
     // No names, codes, images, or track data in the floating indicator.
-    bar.webContents.send('state',{...emptyState,screen:s.screen,live:s.live,writeUntil:s.writeUntil});
-    if(!bar.isVisible())bar.showInactive();
-  }else if(bar.isVisible())bar.hide();
+    bar.webContents.send('state', {
+      ...emptyState,
+      screen: s.screen,
+      live: s.live,
+      writeUntil: s.writeUntil,
+    })
+    if (!bar.isVisible()) bar.showInactive()
+  } else if (bar.isVisible()) bar.hide()
 }
-function protect(w:BrowserWindow,indicator=false){
-  w.webContents.setWindowOpenHandler(()=>({action:'deny'}));
-  w.webContents.on('will-navigate',e=>e.preventDefault());
-  w.webContents.on('will-attach-webview',e=>e.preventDefault());
-  w.webContents.on('before-input-event',(e,k)=>{
-    if(k.key==='F5'||((k.meta||k.control)&&k.key.toLowerCase()==='r'))e.preventDefault();
-  });
-  w.webContents.on('render-process-gone',()=>{
-    leave('Séance fermée par sécurité.');
-    if(!closing)app.quit();
-  });
-  w.on('unresponsive',()=>{if(runtime.state.phase!=='idle')leave('Partage interrompu. Interface bloquée.')});
-  if(indicator){
-    w.on('close',e=>{if(!closing){e.preventDefault();stop()}});
-  }else{
-    w.on('close',()=>{if(!closing)app.quit()});
-  }
-}
-function createWindow(indicator:boolean){
-  const area=screen.getPrimaryDisplay().workArea;
-  const w=new BrowserWindow({
-    title:'Studio Link',show:false,backgroundColor:'#0B0F14',
-    icon:isWin?join(app.isPackaged?process.resourcesPath:join(root,'assets'),'brand','studio-link.ico'):asset('app-icon-soft-glass'),
-    ...(indicator?{width:374,height:52,x:area.x+Math.round((area.width-374)/2),y:area.y+10,
-      frame:false,skipTaskbar:true,resizable:false,minimizable:false,alwaysOnTop:true,fullscreenable:false}:
-      {width:1370,height:890,minWidth:920,minHeight:625,autoHideMenuBar:true}),
-    webPreferences:{
-      preload:join(root,'dist','electron','preload.cjs'),additionalArguments:indicator?['--studio-indicator']:[],
-      sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false,
-      devTools:false,backgroundThrottling:false,spellcheck:false
-    }
-  });
-  if(indicator){
-    w.setAlwaysOnTop(true,'screen-saver');
-    if(isMac)w.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
-  }
-  protect(w,indicator);
-  return w;
-}
-function ensureConnected(){
-  if(runtime.state.phase!=='connected'||!alive(bar))throw new Error('Aucune séance autorisée.');
-}
-async function install(){
-  if(installBusy||runtime.state.live)throw new Error('Arrêtez d’abord le partage de Live.');
-  installBusy=true;
-  try{
-    const target=await dialog.showOpenDialog(win,{
-      title:'Choisissez le dossier Remote Scripts de votre bibliothèque utilisateur Live',
-      buttonLabel:'Installer StudioLink ici',properties:['openDirectory','createDirectory']
-    });
-    const dir=target.filePaths[0];
-    if(!dir||target.canceled)return;
-    const source=join(app.isPackaged?process.resourcesPath:join(root,'bridge'),'StudioLink');
-    const k=await installBridge(source,dir);
-    if(runtime.state.live)throw new Error('Réessayez après avoir arrêté le partage de Live.');
-    key=k;
-    runtime.configure(key,loginEnabled(),canAgent);
-    let persisted=false;
-    try{
-      if(safeStorage.isEncryptionAvailable()&&(isWin||isMac)){
-        writeFileSync(secretFile,safeStorage.encryptString(key),{mode:0o600});
-        persisted=true;
+function protect(w: BrowserWindow, indicator = false) {
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  w.webContents.on('will-navigate', (e) => e.preventDefault())
+  w.webContents.on('will-attach-webview', (e) => e.preventDefault())
+  w.webContents.on('before-input-event', (e, k) => {
+    if (k.key === 'F5' || ((k.meta || k.control) && k.key.toLowerCase() === 'r')) e.preventDefault()
+  })
+  w.webContents.on('render-process-gone', () => {
+    leave('Séance fermée par sécurité.')
+    if (!closing) app.quit()
+  })
+  w.on('unresponsive', () => {
+    if (runtime.state.phase !== 'idle') leave('Partage interrompu. Interface bloquée.')
+  })
+  if (indicator) {
+    w.on('close', (e) => {
+      if (!closing) {
+        e.preventDefault()
+        stop()
       }
-    }catch{ /* Keep the key in memory only. */ }
-    runtime.notice(persisted?'Pont installé. Redémarrez Live et sélectionnez StudioLink.':'Clé en mémoire uniquement. Rechoisissez ce dossier au prochain lancement.');
-  }finally{installBusy=false}
-}
-function validCapture(){
-  return !!permit&&permit.epoch===runtime.epoch&&permit.expires>Date.now()&&runtime.state.phase==='connected'&&!runtime.state.screen;
-}
-function wire(){
-  const ses=session.defaultSession;
-  ses.setPermissionCheckHandler((wc,p)=>p==='display-capture'&&wc===win.webContents&&validCapture());
-  ses.setPermissionRequestHandler((wc,p,cb)=>cb(p==='display-capture'&&wc===win.webContents&&validCapture()));
-  ses.setDisplayMediaRequestHandler((r,cb)=>{
-    if(!permit||permit.used||!validCapture()||r.frame!==win.webContents.mainFrame||
-       !r.userGesture||!r.videoRequested||r.audioRequested)return cb(null);
-    permit.used=true;
-    cb({video:permit.source});
-  });
-  ses.on('will-download',event=>event.preventDefault());
-  function trusted(e:Electron.IpcMainEvent|Electron.IpcMainInvokeEvent,w:BrowserWindow){
-    return alive(w)&&e.sender===w.webContents&&e.senderFrame===w.webContents.mainFrame&&
-      e.senderFrame.url===pathToFileURL(ui).href;
+    })
+  } else {
+    w.on('close', () => {
+      if (!closing) app.quit()
+    })
   }
-  ipcMain.on('capture',(e,bytes)=>{
-    if(!trusted(e,win)||!runtime.state.screen||!(bytes instanceof Uint8Array)||bytes.length>2*1024*1024)return;
-    lastFrame=performance.now();
-    runtime.sendImage(bytes);
-  });
-  ipcMain.handle('action',async(e,raw):Promise<Response>=>{
-    try{
-      const parsed=actionSchema.safeParse(raw);
-      if(!parsed.success)throw new Error('Action non reconnue.');
-      const a=parsed.data;
-      if(trusted(e,bar)){
-        if(a.type==='stop')stop();
-        else if(a.type==='refresh')render(runtime.state);
-        else throw new Error('Action non autorisée.');
-        return {ok:true};
-      }
-      if(!trusted(e,win))return {ok:false,error:'Origine non autorisée.'};
-      const epoch=runtime.epoch;
-      switch(a.type){
-        case 'install':await install();break;
-        case 'forget':
-          if(runtime.state.live||installBusy)throw new Error('Arrêtez le partage de Live.');
-          if(existsSync(secretFile))unlinkSync(secretFile);
-          key='';
-          runtime.configure('',loginEnabled(),canAgent);
-          runtime.notice('Clé locale oubliée. Le script reste installé dans Live.');
-          break;
-        case 'agent':
-          if(runtime.state.live)throw new Error('Arrêtez le partage de Live avant de modifier le démarrage.');
-          if(!canAgent)throw new Error('Disponible après installation uniquement.');
-          app.setLoginItemSettings({openAtLogin:a.enabled,args:loginArgs});
-          gear=loginEnabled();
-          runtime.configure(key,gear,canAgent);
-          if(gear!==a.enabled)throw new Error('Vérifiez les autorisations de démarrage du système.');
-          break;
-        case 'screens':{
-          ensureConnected();
-          permit=undefined;
-          const list=await desktopCapturer.getSources({types:['screen'],thumbnailSize:{width:0,height:0},fetchWindowIcons:false});
-          if(!list.length||epoch!==runtime.epoch)throw new Error('Aucun écran accessible. Vérifiez les permissions système.');
-          choices=list;
-          return {ok:true,displays:list.map((d,i)=>{
-            const info=screen.getAllDisplays().find(s=>String(s.id)===d.display_id);
-            const size=info?' · '+info.size.width+' × '+info.size.height:'';
-            return {id:d.id,name:'Écran '+(i+1)+(info?.label?' · '+info.label:'')+size};
-          })};
+}
+function createWindow(indicator: boolean) {
+  const area = screen.getPrimaryDisplay().workArea
+  const w = new BrowserWindow({
+    title: 'Studio Link',
+    show: false,
+    backgroundColor: '#0B0F14',
+    icon: isWin
+      ? join(app.isPackaged ? process.resourcesPath : join(root, 'assets'), 'brand', 'studio-link.ico')
+      : asset('app-icon-soft-glass'),
+    ...(indicator
+      ? {
+          width: 374,
+          height: 52,
+          x: area.x + Math.round((area.width - 374) / 2),
+          y: area.y + 10,
+          frame: false,
+          skipTaskbar: true,
+          resizable: false,
+          minimizable: false,
+          alwaysOnTop: true,
+          fullscreenable: false,
         }
-        case 'share':{
-          ensureConnected();
-          const source=choices.find(d=>d.id===a.id);
-          choices=[];
-          if(!source||runtime.state.screen)throw new Error('Sélectionnez un écran disponible.');
-          permit={source,epoch,expires:Date.now()+12_000,used:false};
-          break;
+      : { width: 1370, height: 890, minWidth: 920, minHeight: 625, autoHideMenuBar: true }),
+    webPreferences: {
+      preload: join(root, 'dist', 'electron', 'preload.cjs'),
+      additionalArguments: indicator ? ['--studio-indicator'] : [],
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      webviewTag: false,
+      devTools: false,
+      backgroundThrottling: false,
+      spellcheck: false,
+    },
+  })
+  if (indicator) {
+    w.setAlwaysOnTop(true, 'screen-saver')
+    if (isMac) w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  }
+  protect(w, indicator)
+  return w
+}
+function ensureConnected() {
+  if (runtime.state.phase !== 'connected' || !alive(bar)) throw new Error('Aucune séance autorisée.')
+}
+async function install() {
+  if (installBusy || runtime.state.live) throw new Error('Arrêtez d’abord le partage de Live.')
+  installBusy = true
+  try {
+    const target = await dialog.showOpenDialog(win, {
+      title: 'Choisissez le dossier Remote Scripts de votre bibliothèque utilisateur Live',
+      buttonLabel: 'Installer StudioLink ici',
+      properties: ['openDirectory', 'createDirectory'],
+    })
+    const dir = target.filePaths[0]
+    if (!dir || target.canceled) return
+    const source = join(app.isPackaged ? process.resourcesPath : join(root, 'bridge'), 'StudioLink')
+    const k = await installBridge(source, dir)
+    if (runtime.state.live) throw new Error('Réessayez après avoir arrêté le partage de Live.')
+    key = k
+    runtime.configure(key, loginEnabled(), canAgent)
+    let persisted = false
+    try {
+      if (safeStorage.isEncryptionAvailable() && (isWin || isMac)) {
+        writeFileSync(secretFile, safeStorage.encryptString(key), { mode: 0o600 })
+        persisted = true
+      }
+    } catch {
+      /* Keep the key in memory only. */
+    }
+    runtime.notice(
+      persisted
+        ? 'Pont installé. Redémarrez Live et sélectionnez StudioLink.'
+        : 'Clé en mémoire uniquement. Rechoisissez ce dossier au prochain lancement.',
+    )
+  } finally {
+    installBusy = false
+  }
+}
+function validCapture() {
+  return (
+    !!permit &&
+    permit.epoch === runtime.epoch &&
+    permit.expires > Date.now() &&
+    runtime.state.phase === 'connected' &&
+    !runtime.state.screen
+  )
+}
+function wire() {
+  const ses = session.defaultSession
+  ses.setPermissionCheckHandler(
+    (wc, p) => p === 'display-capture' && wc === win.webContents && validCapture(),
+  )
+  ses.setPermissionRequestHandler((wc, p, cb) =>
+    cb(p === 'display-capture' && wc === win.webContents && validCapture()),
+  )
+  ses.setDisplayMediaRequestHandler((r, cb) => {
+    if (
+      !permit ||
+      permit.used ||
+      !validCapture() ||
+      r.frame !== win.webContents.mainFrame ||
+      !r.userGesture ||
+      !r.videoRequested ||
+      r.audioRequested
+    )
+      return cb(null)
+    permit.used = true
+    cb({ video: permit.source })
+  })
+  ses.on('will-download', (event) => event.preventDefault())
+  function trusted(e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent, w: BrowserWindow) {
+    return (
+      alive(w) &&
+      e.sender === w.webContents &&
+      e.senderFrame === w.webContents.mainFrame &&
+      e.senderFrame.url === pathToFileURL(ui).href
+    )
+  }
+  ipcMain.on('capture', (e, bytes) => {
+    if (
+      !trusted(e, win) ||
+      !runtime.state.screen ||
+      !(bytes instanceof Uint8Array) ||
+      bytes.length > 2 * 1024 * 1024
+    )
+      return
+    lastFrame = performance.now()
+    runtime.sendImage(bytes)
+  })
+  ipcMain.handle('action', async (e, raw): Promise<Response> => {
+    try {
+      const parsed = actionSchema.safeParse(raw)
+      if (!parsed.success) throw new Error('Action non reconnue.')
+      const a = parsed.data
+      if (trusted(e, bar)) {
+        if (a.type === 'stop') stop()
+        else if (a.type === 'refresh') render(runtime.state)
+        else throw new Error('Action non autorisée.')
+        return { ok: true }
+      }
+      if (!trusted(e, win)) return { ok: false, error: 'Origine non autorisée.' }
+      const epoch = runtime.epoch,
+        revision = revocation
+      const expired = () => epoch !== runtime.epoch || revision !== revocation
+      switch (a.type) {
+        case 'install':
+          await install()
+          break
+        case 'forget':
+          if (runtime.state.live || installBusy) throw new Error('Arrêtez le partage de Live.')
+          if (existsSync(secretFile)) unlinkSync(secretFile)
+          key = ''
+          runtime.configure('', loginEnabled(), canAgent)
+          runtime.notice('Clé locale oubliée. Le script reste installé dans Live.')
+          break
+        case 'agent':
+          if (runtime.state.live)
+            throw new Error('Arrêtez le partage de Live avant de modifier le démarrage.')
+          if (!canAgent) throw new Error('Disponible après installation uniquement.')
+          app.setLoginItemSettings({ openAtLogin: a.enabled, args: loginArgs })
+          gear = loginEnabled()
+          runtime.configure(key, gear, canAgent)
+          if (gear !== a.enabled) throw new Error('Vérifiez les autorisations de démarrage du système.')
+          break
+        case 'screens': {
+          ensureConnected()
+          permit = undefined
+          const list = await desktopCapturer.getSources({
+            types: ['screen'],
+            thumbnailSize: { width: 0, height: 0 },
+            fetchWindowIcons: false,
+          })
+          if (!list.length || expired())
+            throw new Error('Aucun écran accessible. Vérifiez les permissions système.')
+          choices = list
+          return {
+            ok: true,
+            displays: list.map((d, i) => {
+              const info = screen.getAllDisplays().find((s) => String(s.id) === d.display_id)
+              const size = info ? ' · ' + info.size.width + ' × ' + info.size.height : ''
+              return { id: d.id, name: 'Écran ' + (i + 1) + (info?.label ? ' · ' + info.label : '') + size }
+            }),
+          }
+        }
+        case 'share': {
+          ensureConnected()
+          const source = choices.find((d) => d.id === a.id)
+          choices = []
+          if (!source || runtime.state.screen) throw new Error('Sélectionnez un écran disponible.')
+          permit = { source, epoch, expires: Date.now() + 12_000, used: false }
+          break
         }
         case 'screenReady':
-          if(!validCapture()||!permit?.used)throw new Error('Autorisation expirée.');
-          permit=undefined;
-          lastFrame=performance.now();
-          await runtime.act(a);
-          break;
-        case 'screenOff':permit=undefined;await runtime.act(a);break;
-        case 'stop':stop();break;
-        case 'leave':leave();break;
-        case 'write':case 'live':
-          ensureConnected();
-          if(a.enabled){
-            if(installBusy)throw new Error('Terminez d’abord l’installation du pont.');
-            const write=a.type==='write';
-            const result=await dialog.showMessageBox(win,{type:'question',
-              buttons:['Annuler',write?'Autoriser 5 minutes':'Partager la session Live'],cancelId:0,defaultId:0,
-              message:write?'Autoriser le professeur à modifier les volumes ?':'Afficher le Set Live au professeur ?',
-              detail:'Professeur · '+runtime.state.ip+'\n'+(write?'Les changements s’appliquent dans Live. Commencez à faible volume. Vous pouvez retirer ce droit à tout moment.':'Le nom du Set, le tempo, la lecture et les pistes seront transmis. Aucun son, fichier ou droit de modification.')
-            });
-            if(result.response!==1)break;
-            if(epoch!==runtime.epoch)throw new Error('Séance expirée.');
-          }
-          await runtime.act(a);break;
-        default:await runtime.act(a);
+          if (!validCapture() || !permit?.used) throw new Error('Autorisation expirée.')
+          permit = undefined
+          lastFrame = performance.now()
+          await runtime.act(a)
+          break
+        case 'screenOff':
+          revoke()
+          await runtime.act(a)
+          break
+        case 'stop':
+          stop()
+          runtime.notice('Partages Studio Link arrêtés. Coupez aussi Link Audio dans Live.')
+          break
+        case 'leave':
+          leave()
+          break
+        case 'write':
+        case 'live':
+          ensureConnected()
+          if (a.enabled) {
+            if (installBusy) throw new Error('Terminez d’abord l’installation du pont.')
+            const write = a.type === 'write'
+            const setId = runtime.state.data?.tracks[0]?.id
+            const result = await dialog.showMessageBox(win, {
+              type: 'question',
+              buttons: ['Annuler', write ? 'Autoriser 5 minutes' : 'Partager la session Live'],
+              cancelId: 0,
+              defaultId: 0,
+              message: write
+                ? 'Autoriser le professeur à modifier les volumes ?'
+                : 'Afficher le Set Live au professeur ?',
+              detail:
+                'Professeur · ' +
+                runtime.state.ip +
+                '\n' +
+                (write
+                  ? 'Les changements s’appliquent dans Live. Commencez à faible volume. Vous pouvez retirer ce droit à tout moment.'
+                  : 'Le nom du Set, le tempo, la lecture et les pistes seront transmis. Aucun son, fichier ou droit de modification.'),
+            })
+            if (result.response !== 1) break
+            if (expired() || (write && setId !== runtime.state.data?.tracks[0]?.id))
+              throw new Error('Autorisation annulée.')
+          } else ++revocation
+          await runtime.act(a)
+          break
+        default:
+          await runtime.act(a)
       }
-      return {ok:true};
-    }catch(error){
-      const msg=error instanceof Error&&!('code' in error)?error.message:'Action impossible. Vérifiez les permissions et la connexion.';
-      return {ok:false,error:msg};
+      return { ok: true }
+    } catch (error) {
+      const msg =
+        error instanceof Error && !('code' in error)
+          ? error.message
+          : 'Action impossible. Vérifiez les permissions et la connexion.'
+      return { ok: false, error: msg }
     }
-  });
+  })
 }
 
-async function start(){
-  if(existsSync(secretFile)&&safeStorage.isEncryptionAvailable()){
-    try{
-      const saved=safeStorage.decryptString(readFileSync(secretFile));
-      if(/^[0-9a-f]{64}$/.test(saved))key=saved;
-    }catch{ /* No plaintext fallback. */ }
+async function start() {
+  if (existsSync(secretFile) && safeStorage.isEncryptionAvailable()) {
+    try {
+      const saved = safeStorage.decryptString(readFileSync(secretFile))
+      if (/^[0-9a-f]{64}$/.test(saved)) key = saved
+    } catch {
+      /* No plaintext fallback. */
+    }
   }
-  win=createWindow(false);bar=createWindow(true);
-  if(!isMac)Menu.setApplicationMenu(null);
-  else Menu.setApplicationMenu(Menu.buildFromTemplate([{role:'appMenu'},{role:'editMenu'},{role:'windowMenu'}]));
-  tray=new Tray(nativeImage.createFromPath(asset('tray-idle')));
-  if(!isMac)tray.on('click',show);
-  wire();
-  gear=loginEnabled();
-  runtime.configure(key,gear,canAgent);
-  powerMonitor.on('lock-screen',()=>leave('Séance fermée au verrouillage.'));
-  powerMonitor.on('suspend',()=>leave('Séance fermée avant la mise en veille.'));
-  screen.on('display-removed',stop);
-  screen.on('display-added',stop);
-  setInterval(()=>{
-    if(runtime.state.screen&&performance.now()-lastFrame>7500){
-      stop();runtime.notice('Flux interrompu. Les partages Studio Link sont arrêtés.');
+  win = createWindow(false)
+  bar = createWindow(true)
+  if (!isMac) Menu.setApplicationMenu(null)
+  else
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]),
+    )
+  tray = new Tray(nativeImage.createFromPath(asset('tray-idle')))
+  if (!isMac) tray.on('click', show)
+  wire()
+  gear = loginEnabled()
+  runtime.configure(key, gear, canAgent)
+  powerMonitor.on('lock-screen', () => leave('Séance fermée au verrouillage.'))
+  powerMonitor.on('suspend', () => leave('Séance fermée avant la mise en veille.'))
+  screen.on('display-removed', stop)
+  screen.on('display-added', stop)
+  setInterval(() => {
+    if (runtime.state.screen && performance.now() - lastFrame > 7500) {
+      stop()
+      runtime.notice('Flux interrompu. Les partages Studio Link sont arrêtés.')
     }
-  },1000).unref();
-  await Promise.all([bar.loadFile(ui),win.loadFile(ui)]);
-  const hidden=gear&&(isWin?process.argv.includes('--studio-agent'):app.getLoginItemSettings().wasOpenedAtLogin);
-  if(!hidden)show();
+  }, 1000).unref()
+  await Promise.all([bar.loadFile(ui), win.loadFile(ui)])
+  const hidden =
+    gear && (isWin ? process.argv.includes('--studio-agent') : app.getLoginItemSettings().wasOpenedAtLogin)
+  if (!hidden) show()
 }
 
-if(!app.requestSingleInstanceLock())app.quit();
-else{
-  app.on('second-instance',show);
-  app.on('activate',show);
-  app.on('before-quit',()=>{closing=true;leave();tray?.destroy()});
-  app.on('window-all-closed',()=>app.quit());
-  app.whenReady().then(start).catch(()=>{
-    dialog.showErrorBox('Studio Link','Démarrage impossible. Vérifiez les fichiers de l’application et les permissions système.');
-    app.quit();
-  });
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  app.on('second-instance', show)
+  app.on('activate', show)
+  app.on('before-quit', () => {
+    closing = true
+    leave()
+    tray?.destroy()
+  })
+  app.on('window-all-closed', () => app.quit())
+  app
+    .whenReady()
+    .then(start)
+    .catch(() => {
+      dialog.showErrorBox(
+        'Studio Link',
+        'Démarrage impossible. Vérifiez les fichiers de l’application et les permissions système.',
+      )
+      app.quit()
+    })
 }

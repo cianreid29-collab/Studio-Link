@@ -1,292 +1,435 @@
-import {randomBytes} from 'node:crypto';
-import {emptyState, studentMessage, teacherMessage, type Action, type State, type Identity, type Frame} from '../shared/model.js';
-import {hostRoom, joinRoom, lanAddresses, LAN_PORT, type Peer, type Room} from './lan.js';
-import {LiveBridge} from './bridge.js';
+import { randomBytes } from 'node:crypto'
+import {
+  emptyState,
+  studentMessage,
+  teacherMessage,
+  type Action,
+  type State,
+  type Identity,
+  type Frame,
+} from '../shared/model.js'
+import { hostRoom, joinRoom, lanAddresses, LAN_PORT, type Peer, type Room } from './lan.js'
+import { LiveBridge } from './bridge.js'
 
-const token = () => randomBytes(16).toString('hex');
-const identity = ({id,name,ip}: Peer):Identity => ({id,name,ip});
-const requireState = (ok:unknown) => {
-  if(!ok) throw new Error('Cette action n’est plus disponible. Vérifiez la séance et les autorisations.');
-};
-const duration = 90 * 60_000;
-const writeDuration = 5 * 60_000;
-type Request = {owner:string; resolve:()=>void; reject:(reason:Error)=>void; timer:NodeJS.Timeout};
+const token = () => randomBytes(16).toString('hex')
+const identity = ({ id, name, ip }: Peer): Identity => ({ id, name, ip })
+const requireState = (ok: unknown) => {
+  if (!ok) throw new Error('Cette action n’est plus disponible. Vérifiez la séance et les autorisations.')
+}
+const duration = 90 * 60_000
+const writeDuration = 5 * 60_000
+type Request = {
+  owner: string
+  resolve: () => void
+  reject: (reason: Error) => void
+  timer: NodeJS.Timeout
+}
 
 /** Autorité locale. Les secrets, pairs, délais et droits ne sortent jamais vers la vue. */
 export class Session {
-  state:State={...emptyState, native:true, ips:lanAddresses()};
-  private generation=0;
-  private room?:Room;
-  private self?:Peer;
-  private peers=new Map<string,Peer>();
-  private bridge?:LiveBridge;
-  private grant:string|null=null;
-  private grants=new Map<string,string>();
-  private requests=new Map<string,Request>();
-  private key='';
-  private expiry?:NodeJS.Timeout;
-  private writeExpiry?:NodeJS.Timeout;
-  private opening=false;
-  private writing=false;
-  private lastWrite=0;
-  private noticeId=0;
+  state: State = { ...emptyState, native: true, ips: lanAddresses() }
+  private generation = 0
+  private room?: Room
+  private self?: Peer
+  private peers = new Map<string, Peer>()
+  private bridge?: LiveBridge
+  private grant: string | null = null
+  private grants = new Map<string, string>()
+  private requests = new Map<string, Request>()
+  private key = ''
+  private expiry?: NodeJS.Timeout
+  private writeExpiry?: NodeJS.Timeout
+  private opening = false
+  private writing = false
+  private lastWrite = 0
+  private noticeId = 0
 
-  constructor(private readonly emit:(state:State)=>void, private readonly frame:(image:Frame)=>void,
-              private readonly port=LAN_PORT, private readonly bridgePort=39171){}
-  get portNumber(){return this.room?.port ?? this.port}
-  get epoch(){return this.generation}
-  private update(patch:Partial<State>={}){
-    this.state={...this.state,...patch};
-    this.emit(this.state);
+  constructor(
+    private readonly emit: (state: State) => void,
+    private readonly frame: (image: Frame) => void,
+    private readonly port = LAN_PORT,
+    private readonly bridgePort = 39171,
+  ) {}
+  get portNumber() {
+    return this.room?.port ?? this.port
   }
-  notice(notice:string){this.update({notice,noticeId:++this.noticeId})}
-  configure(key:string,agent:boolean,canAgent:boolean){
-    requireState(!this.state.live);
-    this.key=key;
-    this.update({installed:!!key,agent,canAgent});
+  get epoch() {
+    return this.generation
   }
-  private startClock(){
-    this.expiry=setTimeout(()=>this.leave('La séance de 90 minutes est terminée.'),duration);
-    return Date.now()+duration;
+  private update(patch: Partial<State> = {}) {
+    this.state = { ...this.state, ...patch }
+    this.emit(this.state)
   }
-  private cancelRequests(id?:string){
-    for(const [request,cmd] of this.requests){
-      if(!id||cmd.owner===id){
-        this.requests.delete(request);
-        clearTimeout(cmd.timer);
-        cmd.reject(new Error('Modification interrompue. Vérifiez le volume dans Live.'));
+  notice(notice: string) {
+    this.update({ notice, noticeId: ++this.noticeId })
+  }
+  configure(key: string, agent: boolean, canAgent: boolean) {
+    requireState(!this.state.live)
+    this.key = key
+    this.update({ installed: !!key, agent, canAgent })
+  }
+  private startClock(remaining = duration) {
+    clearTimeout(this.expiry)
+    this.expiry = setTimeout(
+      () => this.leave('La séance est terminée. Coupez aussi Link Audio dans Live.'),
+      remaining,
+    )
+    return Date.now() + remaining
+  }
+  private cancelRequests(id?: string) {
+    for (const [request, cmd] of this.requests) {
+      if (!id || cmd.owner === id) {
+        this.requests.delete(request)
+        clearTimeout(cmd.timer)
+        cmd.reject(new Error('Modification interrompue. Vérifiez le volume dans Live.'))
       }
     }
   }
-  leave(reason=''){
-    ++this.generation;
-    clearTimeout(this.writeExpiry);
-    clearTimeout(this.expiry);
-    const {agent,canAgent,installed}=this.state;
-    const peer=this.self, room=this.room, bridge=this.bridge;
-    this.self=undefined;
-    this.room=undefined;
-    this.bridge=undefined;
-    this.grant=null;
-    this.grants.clear();
-    this.cancelRequests();
-    this.peers.clear();
-    this.writing=false;
-    this.lastWrite=0;
-    this.state={...emptyState,native:true,ips:lanAddresses(),agent,canAgent,installed};
-    peer?.close();
-    room?.close();
-    bridge?.stop();
-    this.notice(reason);
+  leave(reason = '') {
+    ++this.generation
+    clearTimeout(this.writeExpiry)
+    clearTimeout(this.expiry)
+    const { agent, canAgent, installed } = this.state
+    const peer = this.self,
+      room = this.room,
+      bridge = this.bridge
+    this.self = undefined
+    this.room = undefined
+    this.bridge = undefined
+    this.grant = null
+    this.grants.clear()
+    this.cancelRequests()
+    this.peers.clear()
+    this.writing = false
+    this.lastWrite = 0
+    this.state = { ...emptyState, native: true, ips: lanAddresses(), agent, canAgent, installed }
+    peer?.close()
+    room?.close()
+    bridge?.stop()
+    this.notice(reason)
   }
-  private async host(ip:string,room:string){
-    requireState(this.state.phase==='idle'&&!this.opening);
-    this.opening=true;
-    const gen=++this.generation;
-    const current=()=>gen===this.generation;
-    const drop=(id:string)=>this.state.pending.filter(p=>p.id!==id);
-    try{
-      const server=await hostRoom(ip,{
-        onCode:code=>{if(current())this.update({code})},
-        onPending:peer=>{
-          if(!current())return peer.close();
-          this.update({pending:[...this.state.pending,identity(peer)]});
+  private async host(ip: string, room: string) {
+    requireState(this.state.phase === 'idle' && !this.opening)
+    this.opening = true
+    const gen = ++this.generation
+    const current = () => gen === this.generation
+    const drop = (id: string) => this.state.pending.filter((p) => p.id !== id)
+    try {
+      const server = await hostRoom(
+        ip,
+        {
+          onCode: (code) => {
+            if (current()) this.update({ code })
+          },
+          onPending: (peer) => {
+            if (!current()) return peer.close()
+            this.update({ pending: [...this.state.pending, identity(peer)] })
+          },
+          onPendingClosed: (id) => {
+            if (current()) this.update({ pending: drop(id) })
+          },
+          onOpen: (peer) => {
+            if (!current()) return peer.close()
+            this.peers.set(peer.id, peer)
+            peer.send({
+              type: 'remaining',
+              ms: Math.min(duration, Math.max(1, this.state.expires - Date.now())),
+            })
+            this.update({
+              pending: drop(peer.id),
+              stations: [
+                ...this.state.stations,
+                {
+                  ...identity(peer),
+                  screen: false,
+                  live: false,
+                  help: 'none',
+                  writable: false,
+                  data: null,
+                },
+              ],
+            })
+          },
+          onImage: (peer, bytes) => {
+            if (current() && this.state.stations.some((p) => p.id === peer.id && p.screen))
+              this.frame({ id: peer.id, bytes })
+            else peer.close()
+          },
+          onMessage: (peer, msg) => {
+            if (current()) this.fromStudent(peer, msg)
+          },
+          onClose: (peer) => {
+            if (!current()) return
+            this.peers.delete(peer.id)
+            this.grants.delete(peer.id)
+            this.cancelRequests(peer.id)
+            this.update({
+              stations: this.state.stations.filter((p) => p.id !== peer.id),
+              focus: this.state.focus === peer.id ? null : this.state.focus,
+            })
+            this.notice(peer.name + ' a quitté la séance.')
+          },
+          onError: (msg) => {
+            if (current()) this.leave(msg)
+          },
         },
-        onPendingClosed:id=>{if(current())this.update({pending:drop(id)})},
-        onOpen:peer=>{
-          if(!current())return peer.close();
-          this.peers.set(peer.id,peer);
-          this.update({pending:drop(peer.id),stations:[...this.state.stations,{
-            ...identity(peer),screen:false,live:false,help:'none',writable:false,data:null
-          }]});
-        },
-        onImage:(peer,bytes)=>{
-          if(current()&&this.state.stations.some(p=>p.id===peer.id&&p.screen))
-            this.frame({id:peer.id,bytes});
-          else peer.close();
-        },
-        onMessage:(peer,msg)=>{if(current())this.fromStudent(peer,msg)},
-        onClose:peer=>{
-          if(!current())return;
-          this.peers.delete(peer.id);
-          this.grants.delete(peer.id);
-          this.cancelRequests(peer.id);
-          this.update({stations:this.state.stations.filter(p=>p.id!==peer.id),focus:this.state.focus===peer.id?null:this.state.focus});
-          this.notice(peer.name+' a quitté la séance.');
-        },
-        onError:msg=>{if(current())this.leave(msg)}
-      },this.port);
-      if(!current())return server.close();
-      this.room=server;
-      this.update({phase:'hosting',ip,room,code:server.code,expires:this.startClock()});
-    }catch{
-      throw new Error('Impossible d’ouvrir la salle. Vérifiez l’adresse réseau et la disponibilité du port 47381.');
-    }finally{this.opening=false}
-  }
-  private fromStudent(peer:Peer,raw:unknown){
-    const parsed=studentMessage.safeParse(raw);
-    const station=this.state.stations.find(s=>s.id===peer.id);
-    if(!station||!parsed.success)return peer.close();
-    const m=parsed.data;
-    const next={...station};
-    if(m.type==='result'){
-      const cmd=this.requests.get(m.request);
-      if(!cmd||cmd.owner!==peer.id)return;
-      clearTimeout(cmd.timer);
-      this.requests.delete(m.request);
-      if(m.ok)cmd.resolve();
-      else cmd.reject(new Error('Modification refusée. Vérifiez les droits et la piste dans Live.'));
-      return;
-    }else if(m.type==='status'){
-      if(!m.live&&m.grant)return peer.close();
-      if(m.grant)this.grants.set(peer.id,m.grant);
-      else {this.grants.delete(peer.id);this.cancelRequests(peer.id)}
-      next.screen=m.screen;
-      next.live=m.live;
-      next.writable=!!m.grant;
-      next.help=m.help;
-      if(!m.live)next.data=null;
-    }else{
-      if(!station.live)return peer.close();
-      next.data=m.data;
+        this.port,
+      )
+      if (!current()) return server.close()
+      this.room = server
+      this.update({ phase: 'hosting', ip, room, code: server.code, expires: this.startClock() })
+    } catch {
+      throw new Error(
+        'Impossible d’ouvrir la salle. Vérifiez l’adresse réseau et la disponibilité du port 47381.',
+      )
+    } finally {
+      this.opening = false
     }
-    this.update({stations:this.state.stations.map(s=>s===station?next:s)});
   }
-  private join(ip:string,code:string,name:string){
-    requireState(this.state.phase==='idle'&&!this.opening);
-    const gen=++this.generation;
-    const current=()=>gen===this.generation;
-    this.self=joinRoom(ip,code,name,{
-      onWaiting:()=>{if(current())this.update({phase:'waiting'})},
-      onOpen:()=>{
-        if(!current())return;
-        this.update({phase:'connected',expires:this.startClock()});
-        this.status();
+  private fromStudent(peer: Peer, raw: unknown) {
+    const parsed = studentMessage.safeParse(raw)
+    const station = this.state.stations.find((s) => s.id === peer.id)
+    if (!station || !parsed.success) return peer.close()
+    const m = parsed.data
+    const next = { ...station }
+    if (m.type === 'result') {
+      const cmd = this.requests.get(m.request)
+      if (!cmd || cmd.owner !== peer.id) return
+      clearTimeout(cmd.timer)
+      this.requests.delete(m.request)
+      if (m.ok) cmd.resolve()
+      else cmd.reject(new Error('Modification refusée. Vérifiez les droits et la piste dans Live.'))
+      return
+    } else if (m.type === 'status') {
+      if (!m.live && m.grant) return peer.close()
+      if (m.grant) this.grants.set(peer.id, m.grant)
+      else {
+        this.grants.delete(peer.id)
+        this.cancelRequests(peer.id)
+      }
+      next.screen = m.screen
+      next.live = m.live
+      next.writable = !!m.grant
+      next.help = m.help
+      if (!m.live) next.data = null
+    } else {
+      if (!station.live) return peer.close()
+      next.data = m.data
+    }
+    this.update({ stations: this.state.stations.map((s) => (s === station ? next : s)) })
+    if (next.help === 'asked' && station.help !== 'asked') this.notice(next.name + ' demande de l’aide.')
+  }
+  private join(ip: string, code: string, name: string) {
+    requireState(this.state.phase === 'idle' && !this.opening)
+    const gen = ++this.generation
+    const current = () => gen === this.generation
+    this.self = joinRoom(
+      ip,
+      code,
+      name,
+      {
+        onWaiting: () => {
+          if (current()) this.update({ phase: 'waiting' })
+        },
+        onOpen: () => {
+          if (!current()) return
+          this.update({ phase: 'connected', expires: this.startClock() })
+          this.status()
+        },
+        onMessage: (peer, raw) => {
+          if (current()) this.fromTeacher(peer, raw)
+        },
+        onClose: (_, msg) => {
+          if (current()) this.leave(msg)
+        },
       },
-      onMessage:(peer,raw)=>{if(current())this.fromTeacher(peer,raw)},
-      onClose:(_,msg)=>{if(current())this.leave(msg)}
-    },this.port);
-    this.update({phase:'joining',name,ip});
+      this.port,
+    )
+    this.update({ phase: 'joining', name, ip })
   }
-  private status(){
-    const {screen,live,help,phase}=this.state;
-    if(phase==='connected')this.self?.send({type:'status',screen,live,help,grant:this.grant});
+  private status() {
+    const { screen, live, help, phase } = this.state
+    if (phase === 'connected') this.self?.send({ type: 'status', screen, live, help, grant: this.grant })
   }
-  private fromTeacher(peer:Peer,raw:unknown){
-    const parsed=teacherMessage.safeParse(raw);
-    if(!parsed.success)return peer.close();
-    const m=parsed.data;
-    if(m.type==='seen'){
-      if(this.state.help==='asked'){this.update({help:'seen'});this.status()}
-    }else if(m.type==='focus')this.update({highQuality:m.enabled});
-    else{
-      const reply=(ok:boolean)=>peer.send({type:'result',request:m.request,ok});
-      const {writeUntil,live,data,phase}=this.state;
-      const bridge=this.bridge;
-      if(phase!=='connected'||!live||!bridge||m.grant!==this.grant||Date.now()>=writeUntil||
-         Date.now()>=this.state.expires||this.writing||Date.now()-this.lastWrite<120||
-         !data?.tracks.some(t=>t.id===m.track&&t.writable))return void reply(false);
-      this.writing=true;
-      this.lastWrite=Date.now();
-      void bridge.volume(m.track,m.value).then(()=>{
-        if(this.bridge===bridge)this.notice('Volume modifié par le professeur dans Live.');
-        reply(true);
-      },()=>reply(false)).finally(()=>{if(this.bridge===bridge)this.writing=false});
-    }
-  }
-  private read(enabled:boolean){
-    if(enabled)requireState(!!this.key);
-    const old=this.bridge;
-    this.bridge=undefined;
-    this.grant=null;
-    this.writing=false;
-    clearTimeout(this.writeExpiry);
-    old?.stop();
-    this.update({live:enabled,data:null,writeUntil:0});
-    this.status();
-    if(!enabled)return;
-    if(old)this.self?.send({type:'live',data:null});
-    const bridge:LiveBridge=new LiveBridge(this.key,data=>{
-      if(this.bridge!==bridge||!this.state.live)return;
-      if(!data){
-        this.grant=null;
-        clearTimeout(this.writeExpiry);
-        this.update({writeUntil:0});
-        this.status();
+  private fromTeacher(peer: Peer, raw: unknown) {
+    const parsed = teacherMessage.safeParse(raw)
+    if (!parsed.success) return peer.close()
+    const m = parsed.data
+    if (m.type === 'remaining') {
+      // Un pair distant ne peut jamais prolonger la séance locale.
+      if (m.ms < this.state.expires - Date.now()) this.update({ expires: this.startClock(m.ms) })
+    } else if (m.type === 'seen') {
+      if (this.state.help === 'asked') {
+        this.update({ help: 'seen' })
+        this.status()
       }
-      this.update({data});
-      this.self?.send({type:'live',data});
-    },error=>{if(this.bridge===bridge)this.notice(error)},this.bridgePort);
-    this.bridge=bridge;
-    bridge.start();
-  }
-  private write(enabled:boolean){
-    if(!enabled){
-      if(this.state.live)this.read(true);
-      return;
+    } else if (m.type === 'focus') this.update({ highQuality: m.enabled })
+    else {
+      const reply = (ok: boolean) => peer.send({ type: 'result', request: m.request, ok })
+      const { writeUntil, live, data, phase } = this.state
+      const bridge = this.bridge
+      if (
+        phase !== 'connected' ||
+        !live ||
+        !bridge ||
+        m.grant !== this.grant ||
+        Date.now() >= writeUntil ||
+        Date.now() >= this.state.expires ||
+        this.writing ||
+        Date.now() - this.lastWrite < 120 ||
+        !data?.tracks.some((t) => t.id === m.track && t.writable)
+      )
+        return void reply(false)
+      this.writing = true
+      this.lastWrite = Date.now()
+      void bridge
+        .volume(m.track, m.value)
+        .then(
+          () => {
+            if (this.bridge === bridge) this.notice('Volume modifié par le professeur dans Live.')
+            reply(true)
+          },
+          () => reply(false),
+        )
+        .finally(() => {
+          if (this.bridge === bridge) this.writing = false
+        })
     }
-    requireState(this.state.live&&this.state.data&&!this.grant);
-    this.grant=token();
-    this.writeExpiry=setTimeout(()=>this.write(false),writeDuration);
-    this.update({writeUntil:Date.now()+writeDuration});
-    this.status();
   }
-  private volume(id:string,track:string,value:number){
-    const peer=this.peers.get(id);
-    const grant=this.grants.get(id);
-    const station=this.state.stations.find(p=>p.id===id);
-    if(!peer||!grant||this.state.focus!==id||!station?.data?.tracks.some(t=>t.id===track&&t.writable))
-      throw new Error('Ce fader n’est pas autorisé.');
-    if(this.requests.size>=16)throw new Error('Trop de modifications en cours.');
-    const request=token();
-    return new Promise<void>((resolve,reject)=>{
-      const timer=setTimeout(()=>{
-        this.requests.delete(request);
-        reject(new Error('Aucune confirmation de Live. Vérifiez le volume.'));
-      },3500);
-      this.requests.set(request,{owner:id,resolve,reject,timer});
-      if(!peer.send({type:'volume',track,value,grant,request}))this.cancelRequests(id);
-    });
+  private read(enabled: boolean) {
+    if (enabled) requireState(!!this.key && this.state.phase === 'connected')
+    const old = this.bridge
+    this.bridge = undefined
+    this.grant = null
+    this.writing = false
+    clearTimeout(this.writeExpiry)
+    old?.stop()
+    this.update({ live: enabled, data: null, writeUntil: 0 })
+    this.status()
+    if (!enabled) return
+    if (old) this.self?.send({ type: 'live', data: null })
+    const bridge: LiveBridge = new LiveBridge(
+      this.key,
+      (data) => {
+        if (this.bridge !== bridge || !this.state.live) return
+        if (!data) {
+          // Toute perte du Set après lecture exige une nouvelle autorisation.
+          this.read(false)
+          this.notice('Connexion à Live perdue. Autorisez à nouveau le partage du Set.')
+          return
+        }
+        this.update({ data })
+        this.self?.send({ type: 'live', data })
+      },
+      (error) => {
+        if (this.bridge === bridge) this.notice(error)
+      },
+      this.bridgePort,
+    )
+    this.bridge = bridge
+    bridge.start()
   }
-  sendImage(bytes:Uint8Array){
-    if(this.state.phase==='connected'&&this.state.screen&&Date.now()<this.state.expires)
-      this.self?.sendImage(bytes);
+  private write(enabled: boolean) {
+    if (!enabled) {
+      if (this.state.live && this.grant) this.read(true)
+      return
+    }
+    requireState(this.state.live && this.state.data && !this.grant)
+    this.grant = token()
+    this.writeExpiry = setTimeout(() => this.write(false), writeDuration)
+    this.update({ writeUntil: Date.now() + writeDuration })
+    this.status()
   }
-  stop(){
-    if(this.state.phase!=='connected')return;
-    this.update({screen:false});
-    this.read(false);
+  private volume(id: string, track: string, value: number) {
+    const peer = this.peers.get(id)
+    const grant = this.grants.get(id)
+    const station = this.state.stations.find((p) => p.id === id)
+    if (
+      !peer ||
+      !grant ||
+      this.state.focus !== id ||
+      !station?.data?.tracks.some((t) => t.id === track && t.writable)
+    )
+      throw new Error('Ce fader n’est pas autorisé.')
+    if (this.requests.size >= 16) throw new Error('Trop de modifications en cours.')
+    const request = token()
+    return new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.requests.delete(request)
+        reject(new Error('Aucune confirmation de Live. Vérifiez le volume.'))
+      }, 3500)
+      this.requests.set(request, { owner: id, resolve, reject, timer })
+      if (!peer.send({ type: 'volume', track, value, grant, request })) this.cancelRequests(id)
+    })
   }
-  async act(a:Action):Promise<void>{
-    switch(a.type){
-      case 'refresh':this.update({ips:lanAddresses()});return;
-      case 'leave':this.leave();return;
-      case 'host':return this.host(a.ip,a.room);
-      case 'join':return this.join(a.ip,a.code,a.name);
-      case 'stop':this.stop();return;
-      case 'rotate':requireState(this.room);this.room?.rotate();return;
+  sendImage(bytes: Uint8Array) {
+    if (this.state.phase === 'connected' && this.state.screen && Date.now() < this.state.expires)
+      this.self?.sendImage(bytes)
+  }
+  stop() {
+    if (this.state.phase !== 'connected') return
+    this.update({ screen: false })
+    this.read(false)
+  }
+  async act(a: Action): Promise<void> {
+    switch (a.type) {
+      case 'refresh':
+        this.update({ ips: lanAddresses() })
+        return
+      case 'leave':
+        this.leave()
+        return
+      case 'host':
+        return this.host(a.ip, a.room)
+      case 'join':
+        return this.join(a.ip, a.code, a.name)
+      case 'stop':
+        this.stop()
+        return
+      case 'rotate':
+        requireState(this.room)
+        this.room?.rotate()
+        return
       case 'decide':
-        requireState(this.room&&this.state.pending.some(p=>p.id===a.id));
-        if(a.accept)requireState(this.room?.accept(a.id));else this.room?.reject(a.id);
-        return;
-      case 'remove':requireState(this.peers.has(a.id));this.peers.get(a.id)?.close();return;
+        requireState(this.room && this.state.pending.some((p) => p.id === a.id))
+        if (a.accept) requireState(this.room?.accept(a.id))
+        else this.room?.reject(a.id)
+        return
+      case 'remove':
+        requireState(this.peers.has(a.id))
+        this.peers.get(a.id)?.close()
+        return
       case 'focus':
-        requireState(this.room&&(!a.id||this.peers.has(a.id)));
-        if(this.state.focus)this.peers.get(this.state.focus)?.send({type:'focus',enabled:false});
-        if(a.id)this.peers.get(a.id)?.send({type:'focus',enabled:true});
-        this.update({focus:a.id});return;
-      case 'seen':requireState(this.peers.get(a.id)?.send({type:'seen'}));return;
-      case 'volume':return this.volume(a.id,a.track,a.value);
+        requireState(this.room && (!a.id || this.peers.has(a.id)))
+        if (this.state.focus) this.peers.get(this.state.focus)?.send({ type: 'focus', enabled: false })
+        if (a.id) this.peers.get(a.id)?.send({ type: 'focus', enabled: true })
+        this.update({ focus: a.id })
+        return
+      case 'seen':
+        requireState(this.peers.get(a.id)?.send({ type: 'seen' }))
+        return
+      case 'volume':
+        return this.volume(a.id, a.track, a.value)
     }
-    requireState(this.state.phase==='connected'&&this.state.expires>Date.now());
-    switch(a.type){
-      case 'screenReady':this.update({screen:true});break;
-      case 'screenOff':this.update({screen:false});break;
-      case 'help':this.update({help:a.enabled?'asked':'none'});break;
-      case 'live':return this.read(a.enabled);
-      case 'write':return this.write(a.enabled);
-      default:throw new Error('Commande indisponible.');
+    requireState(this.state.phase === 'connected' && this.state.expires > Date.now())
+    switch (a.type) {
+      case 'screenReady':
+        this.update({ screen: true })
+        break
+      case 'screenOff':
+        this.update({ screen: false })
+        break
+      case 'help':
+        this.update({ help: a.enabled ? 'asked' : 'none' })
+        break
+      case 'live':
+        if (a.enabled) requireState(!this.state.live)
+        return this.read(a.enabled)
+      case 'write':
+        return this.write(a.enabled)
+      default:
+        throw new Error('Commande indisponible.')
     }
-    this.status();
+    this.status()
   }
 }

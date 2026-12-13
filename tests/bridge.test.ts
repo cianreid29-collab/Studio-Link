@@ -21,7 +21,7 @@ async function folders(t: TestContext) {
   return { temp, parent, target: join(parent, 'StudioLink') }
 }
 
-test('installation ciblée, clé individuelle privée, réinstallation identique sans écrasement', async t => {
+test('installation ciblée, clé individuelle privée, réinstallation identique sans écrasement', async (t) => {
   const { parent, target, temp } = await folders(t)
   const key = await installBridge(source, parent)
   assert.match(key, /^[a-f0-9]{64}$/)
@@ -39,7 +39,7 @@ test('installation ciblée, clé individuelle privée, réinstallation identique
   assert.notEqual(await installBridge(source, second), key)
 })
 
-test('installation refusée hors Remote Scripts ou si les fichiers ont changé', async t => {
+test('installation refusée hors Remote Scripts ou si les fichiers ont changé', async (t) => {
   const { parent, target, temp } = await folders(t)
   await assert.rejects(installBridge(source, temp), /Remote Scripts/)
   const key = await installBridge(source, parent)
@@ -50,7 +50,7 @@ test('installation refusée hors Remote Scripts ou si les fichiers ont changé',
   assert.equal(await readFile(join(target, 'studio-link.key'), 'utf8'), key)
 })
 
-test('installation refusée sur un lien de répertoire ou une clé corrompue', async t => {
+test('installation refusée sur un lien de répertoire ou une clé corrompue', async (t) => {
   const { parent, target, temp } = await folders(t)
   const elsewhere = join(temp, 'ailleurs')
   await mkdir(elsewhere)
@@ -67,13 +67,15 @@ test('installation refusée sur un lien de répertoire ou une clé corrompue', a
 
 function next<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
   return { resolve, promise }
 }
 
 async function fixture(t: TestContext, onConnect: (socket: Socket) => void) {
   const sockets = new Set<Socket>()
-  const server = createServer(socket => {
+  const server = createServer((socket) => {
     sockets.add(socket)
     socket.on('error', () => {})
     socket.once('close', () => sockets.delete(socket))
@@ -94,23 +96,38 @@ const line = (value: object) => JSON.stringify(value) + '\n'
 const key = randomBytes(32).toString('hex')
 const hello = { type: 'hello', v: 1, nonce: randomBytes(32).toString('hex') }
 const snapshot: Live = {
-  name: 'Été', tempo: 120, playing: true, truncated: false,
-  tracks: [{ id: '0123456789abcdef', name: 'Batterie', volume: 0.1,
-    mute: false, solo: false, color: '#00d6b0', pan: 0, writable: true }],
+  name: 'Été',
+  tempo: 120,
+  playing: true,
+  truncated: false,
+  tracks: [
+    {
+      id: '0123456789abcdef',
+      name: 'Batterie',
+      volume: 0.1,
+      mute: false,
+      solo: false,
+      color: '#00d6b0',
+      pan: 0,
+      writable: true,
+    },
+  ],
 }
 
-test('aucune information divulguée ni commande envoyée avant la preuve du serveur', options, async t => {
+test('aucune information divulguée ni commande envoyée avant la preuve du serveur', options, async (t) => {
   const commands: string[] = []
   const issue = next<string>()
-  const port = await fixture(t, socket => {
+  const port = await fixture(t, (socket) => {
     socket.write(line(hello))
-    createInterface({ input: socket }).on('line', raw => {
+    createInterface({ input: socket }).on('line', (raw) => {
       commands.push(raw)
-      socket.write(line({ type: 'ready', proof: '0'.repeat(64) }) + line({ type: 'snapshot', data: snapshot }))
+      socket.write(
+        line({ type: 'ready', proof: '0'.repeat(64) }) + line({ type: 'snapshot', data: snapshot }),
+      )
     })
   })
   const data: (Live | null)[] = []
-  const client = new LiveBridge(key, value => data.push(value), issue.resolve, port)
+  const client = new LiveBridge(key, (value) => data.push(value), issue.resolve, port)
   t.after(() => client.stop())
   await assert.rejects(client.volume('0123456789abcdef', 0.5))
   client.start()
@@ -122,12 +139,12 @@ test('aucune information divulguée ni commande envoyée avant la preuve du serv
   assert.equal(JSON.parse(commands[0]!).type, 'auth')
 })
 
-test('rejet des trames prématurées, surdimensionnées ou invalides', options, async t => {
+test('rejet des trames prématurées, surdimensionnées ou invalides', options, async (t) => {
   for (const bad of [line({ type: 'snapshot', data: snapshot }), 'x'.repeat(65537), '{oops\n']) {
-    const port = await fixture(t, socket => socket.write(bad))
+    const port = await fixture(t, (socket) => socket.write(bad))
     const issue = next<string>()
     const received: (Live | null)[] = []
-    const client = new LiveBridge(key, data => received.push(data), issue.resolve, port)
+    const client = new LiveBridge(key, (data) => received.push(data), issue.resolve, port)
     t.after(() => client.stop())
     client.start()
     assert.match(await issue.promise, /invalide/)
@@ -136,22 +153,23 @@ test('rejet des trames prématurées, surdimensionnées ou invalides', options, 
   }
 })
 
-test('trames groupées et fragmentées, refus explicite et reconnexion sans rejeu', options, async t => {
+test('trames groupées et fragmentées, refus explicite et reconnexion sans rejeu', options, async (t) => {
   const received = next<Live>()
   const reconnected = next<Live>()
   const refreshed = { ...snapshot, tracks: [{ ...snapshot.tracks[0]!, id: 'b'.repeat(16) }] }
   const closed = next<string>()
   const dropped = next<void>()
-  const messages: Array<{ type: string, id: string, value: number, seq: number, at: number }> = []
+  const messages: Array<{ type: string; id: string; value: number; seq: number; at: number }> = []
   let attempts = 0
-  const port = await fixture(t, socket => {
+  const port = await fixture(t, (socket) => {
     attempts++
     socket.write(line(hello))
-    createInterface({ input: socket }).on('line', raw => {
+    createInterface({ input: socket }).on('line', (raw) => {
       const command = JSON.parse(raw)
       if (command.type === 'auth') {
         const proof = createHmac('sha256', Buffer.from(key, 'hex'))
-          .update(['server', hello.nonce, command.nonce].join(':')).digest('hex')
+          .update(['server', hello.nonce, command.nonce].join(':'))
+          .digest('hex')
         const data = attempts === 1 ? snapshot : refreshed
         const frames = Buffer.from(line({ type: 'ready', proof }) + line({ type: 'snapshot', data }))
         const split = frames.indexOf('É') + 1
@@ -159,17 +177,23 @@ test('trames groupées et fragmentées, refus explicite et reconnexion sans reje
         setTimeout(() => socket.write(frames.subarray(split)), 15)
       } else if (command.type === 'volume') {
         messages.push(command)
-        if (messages.length === 1) socket.write(line({ type: 'result', seq: 1, ok: false, error: 'locked' }))
+        if (messages.length === 1)
+          socket.write(line({ type: 'result', seq: 1, ok: false, error: 'locked' }))
         else if (messages.length === 2) socket.end()
         else socket.write(line({ type: 'result', seq: command.seq, ok: true }))
       }
     })
   })
-  const client = new LiveBridge(key, data => {
-    if (!data) dropped.resolve()
-    else if (attempts === 1) received.resolve(data)
-    else reconnected.resolve(data)
-  }, closed.resolve, port)
+  const client = new LiveBridge(
+    key,
+    (data) => {
+      if (!data) dropped.resolve()
+      else if (attempts === 1) received.resolve(data)
+      else reconnected.resolve(data)
+    },
+    closed.resolve,
+    port,
+  )
   t.after(() => client.stop())
   client.start()
   client.start()
@@ -193,28 +217,37 @@ test('trames groupées et fragmentées, refus explicite et reconnexion sans reje
   assert.deepEqual(command, { type: 'volume', id: 'b'.repeat(16), value: 0.6, seq: 1 })
 })
 
-test('interopérabilité TCP avec le serveur Python réel sur une session Live factice', options, async t => {
-  const config = await startLiveHost(t)
-  if (!config) return
-  const ready = next<Live>()
-  const changed = next<Live>()
-  const issues: string[] = []
-  const client = new LiveBridge(config.key, data => {
-    if (!data) return
-    if (data.tracks[0]?.volume === 0.125) changed.resolve(data)
-    else ready.resolve(data)
-  }, issue => issues.push(issue), config.port)
-  t.after(() => client.stop())
-  client.start()
-  const before = await ready.promise
-  assert.equal(before.name, 'Set de test')
-  const track = before.tracks[0]!
-  assert.equal(track.volume, 0.5)
-  await client.volume(track.id, 0.125)
-  const after = await changed.promise
-  assert.equal(after.tracks[0]?.id, track.id)
-  assert.deepEqual(after.tracks[1], before.tracks[1])
-  client.stop()
-  await assert.rejects(client.volume(track.id, 0.6))
-  assert.deepEqual(issues, [])
-})
+test(
+  'interopérabilité TCP avec le serveur Python réel sur une session Live factice',
+  options,
+  async (t) => {
+    const config = await startLiveHost(t)
+    if (!config) return
+    const ready = next<Live>()
+    const changed = next<Live>()
+    const issues: string[] = []
+    const client = new LiveBridge(
+      config.key,
+      (data) => {
+        if (!data) return
+        if (data.tracks[0]?.volume === 0.125) changed.resolve(data)
+        else ready.resolve(data)
+      },
+      (issue) => issues.push(issue),
+      config.port,
+    )
+    t.after(() => client.stop())
+    client.start()
+    const before = await ready.promise
+    assert.equal(before.name, 'Set de test')
+    const track = before.tracks[0]!
+    assert.equal(track.volume, 0.5)
+    await client.volume(track.id, 0.125)
+    const after = await changed.promise
+    assert.equal(after.tracks[0]?.id, track.id)
+    assert.deepEqual(after.tracks[1], before.tracks[1])
+    client.stop()
+    await assert.rejects(client.volume(track.id, 0.6))
+    assert.deepEqual(issues, [])
+  },
+)

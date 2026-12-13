@@ -1,0 +1,9 @@
+* text=auto
+*.py text eol=lf
+*.svg text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.mjs text eol=lf
+*.cts text eol=lf
+*.ico binary
+*.icns binary

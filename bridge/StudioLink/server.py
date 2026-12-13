@@ -46,12 +46,16 @@ def _label(raw, fallback):
 
 def _writable(song, track):
     param = track.mixer_device.volume
-    return bool(
-        track.has_audio_output and not track.is_frozen
-        and not song.record_mode and not song.session_record
-        and param.is_enabled and int(param.automation_state) == 0
-        and param.min < param.max
-    )
+    try:
+        return bool(
+            track.has_audio_output and not track.is_frozen
+            and not song.record_mode and not song.session_record
+            and param.is_enabled and int(param.automation_state) == 0
+            and param.min < param.max
+        )
+    except (AttributeError, RuntimeError, TypeError, ValueError):
+        # If a particular Live build cannot report a protection, never write.
+        return False
 
 
 def _describe(song, track, track_id, index):

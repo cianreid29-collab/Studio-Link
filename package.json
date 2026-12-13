@@ -12,14 +12,16 @@
     "node": ">=24 <27"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.ui.json && tsc --noEmit",
+    "typecheck": "tsc -p tsconfig.ui.json && tsc -p tsconfig.tests.json",
     "build": "node scripts/assets.mjs && tsc -p tsconfig.ui.json && tsc && vite build",
     "start": "npm run build && electron .",
     "test": "tsx --test tests/*.test.ts",
     "test:ui": "node tests/ui.mjs",
     "pack:mac": "npm run build && node scripts/pack.mjs darwin",
     "pack:win": "npm run build && node scripts/pack.mjs win32",
-    "test:classroom": "tsx tests/classroom.ts"
+    "test:classroom": "tsx tests/classroom.ts",
+    "test:native": "node tests/native.mjs",
+    "format": "prettier --write src shared electron tests scripts vite.config.mjs"
   },
   "dependencies": {
     "selfsigned": "5.5.0",
@@ -38,6 +40,7 @@
     "lucide-react": "1.91.0",
     "playwright-core": "1.66.0",
     "plist": "3.1.0",
+    "prettier": "3.10.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tsx": "4.23.16",

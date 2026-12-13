@@ -182,6 +182,15 @@ class LoopbackTests(unittest.TestCase):
         self.tick()
         self.assert_closed()
 
+    def test_unknown_automation_keeps_tracks_visible_but_volume_readonly(self):
+        del self.fixture.tracks[0].mixer_device.volume.automation_state
+        snapshot = self.authenticate()
+        self.assertFalse(snapshot["tracks"][0]["writable"])
+        self.assertTrue(snapshot["tracks"][1]["writable"])
+        self.send(self.command())
+        self.assertEqual(self.read()["error"], "locked")
+        self.assertEqual(self.fixture.tracks[0].mixer_device.volume.value, 0.5)
+
     def test_snapshot_bounds_paths_and_utf16(self):
         self.fixture.tracks = [track("🎸" * 200) for _ in range(65)]
         self.fixture.name = "C:\\Users\\Private\\Set\u202e.als"

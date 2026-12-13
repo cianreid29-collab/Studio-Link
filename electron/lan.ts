@@ -40,15 +40,19 @@ export interface Room {
 export function isLanIp(host: string): boolean {
   if (!isIPv4(host)) return false
   const [a, b = 0] = host.split('.').map(Number)
-  return host === '127.0.0.1' || a === 10 ||
-    (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+  return host === '127.0.0.1' || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
 }
 
 export function lanAddresses(): string[] {
-  return [...new Set(Object.values(networkInterfaces()).flatMap(entries =>
-    (entries ?? []).filter(e => e.family === 'IPv4' && !e.internal && isLanIp(e.address))
-      .map(e => e.address)
-  ))]
+  return [
+    ...new Set(
+      Object.values(networkInterfaces()).flatMap((entries) =>
+        (entries ?? [])
+          .filter((e) => e.family === 'IPv4' && !e.internal && isLanIp(e.address))
+          .map((e) => e.address),
+      ),
+    ),
+  ]
 }
 
 function checkAddress(host: string, port: number, serving: boolean) {
@@ -62,13 +66,14 @@ function checkAddress(host: string, port: number, serving: boolean) {
 const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 function newCode() {
   const groups = Array.from({ length: 4 }, () =>
-    Array.from(randomBytes(4), n => alphabet[n & 31]).join(''))
+    Array.from(randomBytes(4), (n) => alphabet[n & 31]).join(''),
+  )
   return groups.join('-')
 }
 
 function normalizeCode(raw: string): string {
   const code = raw.replace(/[ -]/g, '').toUpperCase()
-  if (code.length !== 16 || [...code].some(c => !alphabet.includes(c)))
+  if (code.length !== 16 || [...code].some((c) => !alphabet.includes(c)))
     throw new Error('Le code comporte 16 caractères, sans 0, 1, I ou O.')
   return code
 }
@@ -97,15 +102,26 @@ const MiB = KiB * KiB
 const maxJson = 512 * KiB
 const maxImage = 2 * MiB
 const kinds = {
-  student: 1, teacher: 2, name: 3, waiting: 4, accepted: 5, refused: 6,
-  pulse: 7, data: 8, image: 9,
+  student: 1,
+  teacher: 2,
+  name: 3,
+  waiting: 4,
+  accepted: 5,
+  refused: 6,
+  pulse: 7,
+  data: 8,
+  image: 9,
 } as const
 
 // Only the common 8-bit JPEG encodings produced by screen capture. Bound the
 // decoded size before the image reaches Chromium, even for compressed inputs.
 function boundedJpeg(bytes: Buffer) {
-  if (bytes.length < 4 || bytes.readUInt16BE() !== 0xffd8 ||
-      bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) return false
+  if (
+    bytes.length < 4 ||
+    bytes.readUInt16BE() !== 0xffd8 ||
+    bytes.readUInt16BE(bytes.length - 2) !== 0xffd9
+  )
+    return false
   let frame = false
   let offset = 2
   while (offset + 4 <= bytes.length) {
@@ -118,13 +134,21 @@ function boundedJpeg(bytes: Buffer) {
       const height = bytes.readUInt16BE(offset + 3)
       const width = bytes.readUInt16BE(offset + 5)
       const channels = bytes[offset + 7]!
-      if (size !== 8 + 3 * channels || channels > 4 || !width || !height ||
-          width > 3840 || height > 3840 || width * height > 8_294_400) return false
+      if (
+        size !== 8 + 3 * channels ||
+        channels > 4 ||
+        !width ||
+        !height ||
+        width > 3840 ||
+        height > 3840 ||
+        width * height > 8_294_400
+      )
+        return false
       frame = true
     } else if (marker === 0xda) {
       return frame && size >= 8 && size <= 14 && size === 6 + 2 * bytes[offset + 2]!
-    } else if (!(marker >= 0xe0 && marker <= 0xef) &&
-               ![0xc4, 0xdb, 0xdd, 0xfe].includes(marker)) return false
+    } else if (!(marker >= 0xe0 && marker <= 0xef) && ![0xc4, 0xdb, 0xdd, 0xfe].includes(marker))
+      return false
     offset += size
   }
   return false
@@ -136,7 +160,7 @@ function budget(perSecond: number) {
   let last = performance.now()
   return (amount: number) => {
     const now = performance.now()
-    available = Math.min(perSecond, available + (now - last) * perSecond / 1000)
+    available = Math.min(perSecond, available + ((now - last) * perSecond) / 1000)
     last = now
     if (amount > available) return false
     available -= amount
@@ -206,12 +230,19 @@ function channel(socket: TLSSocket, ip: string, events: Events, side: Client | H
   }
 
   const peer: Peer = {
-    id, ip,
-    get name() { return name },
+    id,
+    ip,
+    get name() {
+      return name
+    },
     send(value) {
       if (phase !== 'open' || expired()) return false
       let json: string
-      try { json = JSON.stringify(value) } catch { return false }
+      try {
+        json = JSON.stringify(value)
+      } catch {
+        return false
+      }
       if (!json || Buffer.byteLength(json) > maxJson) return false
       return write(kinds.data, Buffer.from(json))
     },
@@ -220,7 +251,9 @@ function channel(socket: TLSSocket, ip: string, events: Events, side: Client | H
       const jpeg = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
       return boundedJpeg(jpeg) && write(kinds.image, jpeg)
     },
-    close() { finish('Séance quittée.') },
+    close() {
+      finish('Séance quittée.')
+    },
   }
 
   function enter(next: 'pending' | 'open') {
@@ -251,17 +284,29 @@ function channel(socket: TLSSocket, ip: string, events: Events, side: Client | H
   function allowed(type: number, length: number) {
     if (!frames(1)) return false
     switch (phase) {
-      case 'student': return type === kinds.student && length === 32
-      case 'teacher': return type === kinds.teacher && length === 32
-      case 'name': return type === kinds.name && length > 0 && length <= 160
-      case 'waiting': return type === kinds.waiting && length === 0
-      case 'pending': return !!client && (type === kinds.accepted || type === kinds.refused) && length === 0
+      case 'student':
+        return type === kinds.student && length === 32
+      case 'teacher':
+        return type === kinds.teacher && length === 32
+      case 'name':
+        return type === kinds.name && length > 0 && length <= 160
+      case 'waiting':
+        return type === kinds.waiting && length === 0
+      case 'pending':
+        return !!client && (type === kinds.accepted || type === kinds.refused) && length === 0
       case 'open':
         if (type === kinds.pulse) return length === 0
         if (type === kinds.data) return length > 0 && length <= maxJson && jsonBytes(length)
-        return !!host && type === kinds.image && length > 0 && length <= maxImage &&
-          pictures(1) && imageBytes(length)
-      default: return false
+        return (
+          !!host &&
+          type === kinds.image &&
+          length > 0 &&
+          length <= maxImage &&
+          pictures(1) &&
+          imageBytes(length)
+        )
+      default:
+        return false
     }
   }
 
@@ -283,16 +328,29 @@ function channel(socket: TLSSocket, ip: string, events: Events, side: Client | H
         return
       }
       case kinds.name:
-        try { name = nameOf(decoder.decode(body)) } catch { return finish(invalid) }
+        try {
+          name = nameOf(decoder.decode(body))
+        } catch {
+          return finish(invalid)
+        }
         if (write(kinds.waiting)) enter('pending')
         return
-      case kinds.waiting: return enter('pending')
-      case kinds.accepted: return enter('open')
-      case kinds.refused: return finish('Le professeur a refusé la demande.')
-      case kinds.pulse: deadline = performance.now() + 10_000; return
+      case kinds.waiting:
+        return enter('pending')
+      case kinds.accepted:
+        return enter('open')
+      case kinds.refused:
+        return finish('Le professeur a refusé la demande.')
+      case kinds.pulse:
+        deadline = performance.now() + 10_000
+        return
       case kinds.data: {
         let value: unknown
-        try { value = JSON.parse(decoder.decode(body)) } catch { return finish(invalid) }
+        try {
+          value = JSON.parse(decoder.decode(body))
+        } catch {
+          return finish(invalid)
+        }
         events.onMessage(peer, value)
         return
       }
@@ -331,14 +389,21 @@ function channel(socket: TLSSocket, ip: string, events: Events, side: Client | H
       receive(header[0]!, payload)
     }
   })
-  socket.on('error', () => finish(phase === 'teacher' ? 'Connexion impossible. Vérifiez l’adresse, la séance et le pare-feu.' : disconnected))
+  socket.on('error', () =>
+    finish(
+      phase === 'teacher'
+        ? 'Connexion impossible. Vérifiez l’adresse, la séance et le pare-feu.'
+        : disconnected,
+    ),
+  )
   socket.on('close', () => finish(phase === 'teacher' ? wrongCode : disconnected))
-  if (client) socket.once('secureConnect', () => {
-    if (phase !== 'teacher') return
-    const signature = proof(socket, client.code, 'student')
-    if (!signature) return finish(disconnected)
-    write(kinds.student, signature)
-  })
+  if (client)
+    socket.once('secureConnect', () => {
+      if (phase !== 'teacher') return
+      const signature = proof(socket, client.code, 'student')
+      if (!signature) return finish(disconnected)
+      write(kinds.student, signature)
+    })
 
   return {
     peer,
@@ -367,7 +432,9 @@ export function joinRoom(host: string, code: string, name: string, events: Event
 export async function hostRoom(host: string, events: Teacher, port = LAN_PORT): Promise<Room> {
   checkAddress(host, port, true)
   const credentials = await generate([{ name: 'commonName', value: 'Studio Link' }], {
-    keyType: 'ec', curve: 'P-256', algorithm: 'sha256',
+    keyType: 'ec',
+    curve: 'P-256',
+    algorithm: 'sha256',
     notAfterDate: new Date(Date.now() + 86_400_000),
     extensions: [
       { name: 'basicConstraints', cA: false },
@@ -376,7 +443,7 @@ export async function hostRoom(host: string, events: Teacher, port = LAN_PORT): 
     ],
   })
   const peers = new Map<string, ReturnType<typeof channel>>()
-  const sockets = new Map<string, { socket: Socket, handshake: NodeJS.Timeout }>()
+  const sockets = new Map<string, { socket: Socket; handshake: NodeJS.Timeout }>()
   const endpoint = (s: Socket) => s.remoteAddress + ':' + s.remotePort
   let closed = false
   let code = newCode()
@@ -407,23 +474,32 @@ export async function hostRoom(host: string, events: Teacher, port = LAN_PORT): 
       rotate()
       return response
     },
-    remove(id) { peers.delete(id) },
+    remove(id) {
+      peers.delete(id)
+    },
   }
 
-  const server = createServer({
-    ...tlsVersion, key: credentials.private, cert: credentials.cert, handshakeTimeout: 8000,
-  }, socket => {
-    const raw = sockets.get(endpoint(socket))
-    if (closed || !raw || !socket.remoteAddress || !isLanIp(socket.remoteAddress)) return socket.destroy()
-    clearTimeout(raw.handshake)
-    const connection = channel(socket, socket.remoteAddress, events, hooks)
-    peers.set(connection.peer.id, connection)
-  })
+  const server = createServer(
+    {
+      ...tlsVersion,
+      key: credentials.private,
+      cert: credentials.cert,
+      handshakeTimeout: 8000,
+    },
+    (socket) => {
+      const raw = sockets.get(endpoint(socket))
+      if (closed || !raw || !socket.remoteAddress || !isLanIp(socket.remoteAddress)) return socket.destroy()
+      clearTimeout(raw.handshake)
+      const connection = channel(socket, socket.remoteAddress, events, hooks)
+      peers.set(connection.peer.id, connection)
+    },
+  )
   server.maxConnections = 24
   const attempts = budget(32)
   server.on('tlsClientError', (_error, socket) => socket.destroy())
-  server.on('connection', socket => {
-    if (closed || !socket.remoteAddress || !isLanIp(socket.remoteAddress) || !attempts(1)) return socket.destroy()
+  server.on('connection', (socket) => {
+    if (closed || !socket.remoteAddress || !isLanIp(socket.remoteAddress) || !attempts(1))
+      return socket.destroy()
     // Node's handshakeTimeout can emit an error without destroying the TCP
     // connection. An absolute deadline also covers clients sending a slow drip.
     const key = endpoint(socket)
@@ -457,11 +533,13 @@ export async function hostRoom(host: string, events: Teacher, port = LAN_PORT): 
   }
   rotation = setTimeout(rotate, 300_000).unref()
   return {
-    get code() { return code },
+    get code() {
+      return code
+    },
     port: address.port,
     rotate,
-    accept: id => peers.get(id)?.accept() ?? false,
-    reject: id => peers.get(id)?.reject(),
+    accept: (id) => peers.get(id)?.accept() ?? false,
+    reject: (id) => peers.get(id)?.reject(),
     close,
   }
 }

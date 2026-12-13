@@ -23,7 +23,8 @@ const result = z.strictObject({
   error: z.enum(['stale', 'track', 'locked', 'failed', 'rate']).optional(),
 })
 const event = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('snapshot'), data: liveSchema }), result,
+  z.strictObject({ type: z.literal('snapshot'), data: liveSchema }),
+  result,
 ])
 
 const OFFLINE = 'Live indisponible. Vérifiez la surface de contrôle StudioLink dans Live.'
@@ -32,7 +33,7 @@ const WRONG_KEY = 'Authentification du bridge refusée. Vérifiez son installati
 const STALLED = 'Le bridge Live ne répond plus.'
 const TIMEOUT = 3500
 
-type Pending = { resolve: () => void, reject: (error: Error) => void, timer: NodeJS.Timeout }
+type Pending = { resolve: () => void; reject: (error: Error) => void; timer: NodeJS.Timeout }
 
 /** Uniquement local. start et stop sont liés à la permission de lecture de la séance. */
 export class LiveBridge {
@@ -46,8 +47,12 @@ export class LiveBridge {
   #close: (() => void) | undefined
   #sendVolume: ((id: string, value: number) => Promise<void>) | undefined
 
-  constructor(key: string, onData: (data: Live | null) => void,
-    onError: (message: string) => void, port = 39171) {
+  constructor(
+    key: string,
+    onData: (data: Live | null) => void,
+    onError: (message: string) => void,
+    port = 39171,
+  ) {
     if (!secret.safeParse(key).success) throw new Error('Clé du bridge invalide.')
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Port du bridge invalide.')
     this.#key = Buffer.from(key, 'hex')
@@ -127,8 +132,8 @@ export class LiveBridge {
       if (state === 'hello') {
         const { nonce } = hello.parse(raw)
         const client = randomBytes(32).toString('hex')
-        const mac = (side: string) => createHmac('sha256', this.#key)
-          .update([side, nonce, client].join(':')).digest()
+        const mac = (side: string) =>
+          createHmac('sha256', this.#key).update([side, nonce, client].join(':')).digest()
         expected = mac('server')
         state = 'proof'
         send({ type: 'auth', nonce: client, proof: mac('client').toString('hex') })
@@ -176,7 +181,10 @@ export class LiveBridge {
           used += chunk.copy(line, used, cursor, end)
           if (newline < 0) break
           const now = performance.now()
-          if (now - windowStart >= 1000) { count = 0; windowStart = now }
+          if (now - windowStart >= 1000) {
+            count = 0
+            windowStart = now
+          }
           if (++count > 40) return close(PROTOCOL)
           receive(JSON.parse(decoder.decode(line.subarray(0, used))))
           cursor = newline + 1
@@ -194,7 +202,8 @@ export class LiveBridge {
 
 const KEY_FILE = 'studio-link.key'
 const SCRIPT_FILES = ['server.py', '__init__.py'] as const
-const CONFLICT = 'Installation StudioLink différente ou non sûre. Rien ne sera remplacé. Vérifiez le dossier Remote Scripts.'
+const CONFLICT =
+  'Installation StudioLink différente ou non sûre. Rien ne sera remplacé. Vérifiez le dossier Remote Scripts.'
 
 async function realDirectory(path: string) {
   // Ne pas contacter un partage UNC et ne pas suivre de lien, même dans un dossier parent.
@@ -231,9 +240,12 @@ async function readFileChecked(path: string, isKey = false) {
 async function install(source: string, parent: string) {
   await realDirectory(parent)
   await realDirectory(source)
-  const files = await Promise.all(SCRIPT_FILES.map(async name => ({
-    name, data: await readFileChecked(join(source, name)),
-  })))
+  const files = await Promise.all(
+    SCRIPT_FILES.map(async (name) => ({
+      name,
+      data: await readFileChecked(join(source, name)),
+    })),
+  )
   const target = join(parent, 'StudioLink')
   const keyFile = join(target, KEY_FILE)
   try {
@@ -271,6 +283,8 @@ export async function installBridge(sourceDir: string, remoteScriptsDir: string)
     return await install(sourceDir, remoteScriptsDir)
   } catch (error) {
     if (error instanceof Error && error.message === CONFLICT) throw error
-    throw new Error('Installation du bridge impossible. Vérifiez les fichiers et les droits du dossier Remote Scripts.')
+    throw new Error(
+      'Installation du bridge impossible. Vérifiez les fichiers et les droits du dossier Remote Scripts.',
+    )
   }
 }
