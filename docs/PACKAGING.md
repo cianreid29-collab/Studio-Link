@@ -8,7 +8,13 @@
 | Professeur sur Windows x64 | `Studio-Link-0.1.1-teacher-win32-x64.zip` | `Studio Link Professeur-win32-x64\Studio Link Professeur.exe` |
 | Élève sur Windows x64 | `Studio-Link-0.1.1-student-win32-x64.zip` | `Studio Link Élève-win32-x64\Studio Link Élève.exe` |
 
-Ces versions d’essai privé n’ont ni certificat d’éditeur Windows, ni signature Apple Developer ID, ni notarisation. Respecter les décisions de sécurité de chaque système. Sur le Mac, utiliser les sources vérifiées et construire l’application sur place. Sous Windows, si l’exécution du ZIP extrait est bloquée, le [démarrage depuis les sources](../README.md) est possible si la politique du poste l’autorise.
+Ces versions d’essai privé n’ont ni certificat d’éditeur Windows, ni signature Apple Developer ID, ni notarisation. Respecter les décisions de sécurité de chaque système. Pour le Mac, [télécharger le ZIP vérifié sur macOS](../Applications/Professeur-Mac/) ou construire localement depuis les sources. Sous Windows, si l’exécution du ZIP extrait est bloquée, le [démarrage depuis les sources](../README.md) est possible si la politique du poste l’autorise.
+
+## Installer le ZIP Mac fourni
+
+Le [ZIP du dossier Professeur-Mac](../Applications/Professeur-Mac/) s’ouvre directement sur **Studio Link Professeur.app**. Glisser cette application dans **Applications**. Le [workflow macOS](../.github/workflows/mac-professeur.yml) prépare cette archive avec `ditto`, la décompresse, vérifie sa signature et teste le lancement de la copie extraite. La version d’essai n’est pas notariée. Le contrôle de signature ne garantit pas l’acceptation par Gatekeeper après téléchargement.
+
+La commande de fabrication locale produit le dossier et le ZIP intermédiaire indiqués dans le tableau. Le ZIP destiné au Finder ne contient que le paquet .app, avec les licences à l’intérieur.
 
 ## Lancer directement l’application sur Windows
 
@@ -38,7 +44,7 @@ codesign --verify --deep --strict --verbose=2 "release/Studio Link Professeur-da
 (cd release && shasum -a 256 -c Studio-Link-0.1.1-teacher-darwin-arm64.zip.sha256)
 ```
 
-Le script appelle les outils macOS `codesign` et `ditto`. Il applique une signature ad hoc locale, sans certificat personnel, puis vérifie la signature. Dans le Finder, copier `Studio Link Professeur.app` dans un emplacement stable et l’ouvrir. Autoriser le réseau local pour la séance. La réception de l’écran du PC ne nécessite aucune capture de l’écran du Mac.
+Le script appelle les outils macOS `codesign` et `ditto`. Il signe les exécutables imbriqués, les frameworks, les assistants et l’application avec une signature ad hoc locale, sans certificat personnel, puis vérifie la signature. Dans le Finder, copier `Studio Link Professeur.app` dans un emplacement stable et l’ouvrir. Autoriser le réseau local pour la séance. La réception de l’écran du PC ne nécessite aucune capture de l’écran du Mac.
 
 Une archive Mac construite sous Linux sert au contrôle des fichiers. Le framework ne reçoit alors pas l’empreinte ASAR intégrée par l’outil macOS et l’application n’a pas de signature locale complète. **Relancer `npm run pack:teacher:mac` sur le Mac** pour l’essai. L’avertissement de Packager concernant le format facultatif `.icon` se rapporte à Icon Composer. Le projet fournit une icône `.icns`.
 

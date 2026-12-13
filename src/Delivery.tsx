@@ -17,10 +17,10 @@ const prefix = './Studio-Link-' + version
 const apps = [
   {
     title: 'Mac · Professeur',
-    file: 'sources',
+    file: 'professeur-mac',
     Icon: Laptop,
-    label: 'Sources et guides',
-    info: 'Apple Silicon · Node.js 24 requis',
+    label: 'Application .app',
+    info: 'Apple Silicon · macOS 13 et +',
   },
   {
     title: 'Windows · Professeur',
@@ -88,13 +88,13 @@ export function Downloads() {
               <div>
                 <h3>Professeur sur Mac Apple Silicon</h3>
                 <p>
-                  Installez Node.js 24 LTS. Décompressez les sources et ouvrez Terminal dans le dossier
-                  contenant package.json.
+                  Ouvrez le ZIP Mac puis glissez <strong>Studio Link Professeur.app</strong> dans le dossier{' '}
+                  <strong>Applications</strong> du Finder. Lancez-la depuis ce dossier. Node.js n’est pas
+                  requis.
                 </p>
-                <pre>npm ci --ignore-scripts{'\n'}npm run start:teacher</pre>
                 <p>
-                  Pour créer l’application autonome sur ce Mac, utilisez ensuite{' '}
-                  <code>npm run pack:teacher:mac</code>.
+                  Cette version d’essai possède une signature locale et n’est pas notariée par Apple. Si
+                  macOS la bloque, vérifiez l’empreinte du ZIP et respectez les règles de sécurité du poste.
                 </p>
               </div>
             </section>
@@ -136,6 +136,9 @@ export function Downloads() {
               </div>
             </section>
           </div>
+          <a className="btn" href={prefix + '-sources.zip'} download>
+            <Download /> Sources et guides
+          </a>
           <a className="btn" href={prefix + '.bundle'} download>
             <FolderGit2 />
             Historique Git local

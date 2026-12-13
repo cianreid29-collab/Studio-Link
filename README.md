@@ -4,11 +4,11 @@
 
 Studio Link relie le professeur et les élèves d’une salle de MAO sur un réseau privé. L’élève peut demander de l’aide sans partager son écran. Il autorise séparément l’affichage de l’écran, la consultation de son Set Ableton Live et le réglage temporaire des volumes.
 
-**Deux applications distinctes.** Le rôle est fixé dès le lancement. Pour un premier essai, installer **Studio Link Professeur** sur le Mac et **Studio Link Élève** sur le PC. Les essais sur macOS, Windows et Ableton Live restent à effectuer. Consulter le [bilan de la version](docs/BILAN-0.1.1.md) et la [fiche d’essai](docs/ESSAI-DEUX-POSTES.md).
+**Deux applications distinctes.** Le rôle est fixé dès le lancement. Pour un premier essai, installer **Studio Link Professeur** sur le Mac et **Studio Link Élève** sur le PC. L’ouverture du paquet a été testée sur Mac Apple Silicon. Le test entre deux postes avec Windows et Ableton Live reste à effectuer. Consulter le [bilan de la version](docs/BILAN-0.1.1.md) et la [fiche d’essai](docs/ESSAI-DEUX-POSTES.md).
 
 | Poste | Fichier à utiliser | Accueil |
 | --- | --- | --- |
-| Mac Apple Silicon du professeur | `Studio-Link-0.1.1-sources.zip` | Créer une séance ou explorer la démo |
+| Mac Apple Silicon du professeur | [Studio-Link-0.1.1-professeur-mac.zip](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Professeur-Mac/Studio-Link-0.1.1-professeur-mac.zip) | Créer une séance ou explorer la démo |
 | PC Windows x64 de l’élève | `Studio-Link-0.1.1-student-win32-x64.zip` | Rejoindre une séance et configurer le pont Live |
 | Autre possibilité pour le professeur sur Windows x64 | `Studio-Link-0.1.1-teacher-win32-x64.zip` | Créer une séance ou explorer la démo |
 
@@ -28,6 +28,12 @@ Si vous avez ouvert `index.html` dans un navigateur, fermez cet onglet et suivez
 - Vérifier les empreintes des archives avec les valeurs fournies par un canal de confiance. Extraire les fichiers dans des dossiers locaux, privés et non synchronisés, en compte standard.
 
 ## 1. Lancer l’édition Professeur sur le Mac
+
+[Télécharger le ZIP de l’application Mac](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Professeur-Mac/Studio-Link-0.1.1-professeur-mac.zip). Dans **Téléchargements**, ouvrir le ZIP puis glisser **Studio Link Professeur.app** dans **Applications**. Lancer l’application depuis le Finder. Node.js n’est pas nécessaire pour cette installation.
+
+La signature est ad hoc et l’application n’est pas notariée par Apple. macOS peut bloquer le premier lancement. Consulter le [guide Mac](Applications/Professeur-Mac/) et vérifier les [empreintes](Applications/SHA256SUMS.txt).
+
+### Option pour le développement depuis les sources
 
 Installer [Node.js 24 LTS](https://nodejs.org/) pour macOS ARM64. Dans Terminal, ouvrir le dossier des sources décompressées contenant `package.json`, puis exécuter les commandes suivantes.
 

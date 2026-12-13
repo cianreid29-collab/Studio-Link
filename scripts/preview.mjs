@@ -35,6 +35,7 @@ function register(url, path) {
 }
 for (const name of readdirSync('dist/ui/assets')) register('/assets/' + name, 'dist/ui/assets/' + name)
 for (const name of [
+  prefix + '-professeur-mac.zip',
   prefix + '-teacher-win32-x64.zip',
   prefix + '-student-win32-x64.zip',
   prefix + '-sources.zip',

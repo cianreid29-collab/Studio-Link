@@ -1,22 +1,20 @@
-# Studio Link Professeur · Mac Apple Silicon
+# Studio Link Professeur pour Mac Apple Silicon
 
-**[Télécharger les sources 0.1.1 et les guides](https://raw.githubusercontent.com/cianreid29-collab/Studio-Link/dev/Applications/Professeur-Mac/Studio-Link-0.1.1-sources.zip)**
+**[Télécharger Studio Link Professeur.app · ZIP pour Mac](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Professeur-Mac/Studio-Link-0.1.1-professeur-mac.zip)**
 
-1. Installer [Node.js 24 LTS](https://nodejs.org/) pour macOS ARM64 sur un Mac Apple Silicon sous macOS 13 ou ultérieur.
-2. Décompresser le ZIP. Dans le Finder, ouvrir un terminal dans le dossier contenant `package.json`.
-3. Exécuter les deux commandes suivantes pour un premier lancement.
+## Installation dans le Finder
 
-```sh
-npm ci --ignore-scripts
-npm run start:teacher
-```
+1. Télécharger le ZIP ci-dessus. L’archive globale **Code → Download ZIP** sur GitHub peut ne contenir que des pointeurs Git LFS.
+2. Dans **Téléchargements**, ouvrir `Studio-Link-0.1.1-professeur-mac.zip` si Safari ne l’a pas déjà décompressé. Le ZIP contient directement **Studio Link Professeur.app**. Le Finder peut masquer l’extension `.app`.
+3. Faire glisser **Studio Link Professeur** dans **Applications**. Ouvrir le dossier avec **⇧⌘A** depuis le Finder, puis ouvrir l’application.
+4. Choisir **Explorer la démo** ou **Créer une séance**. Autoriser l’accès au réseau local pour une séance avec un PC élève.
 
-Pour obtenir **Studio Link Professeur.app**, quitter la fenêtre de test, puis exécuter dans le même dossier la commande suivante.
+Mac Apple Silicon (M1 ou plus récent), macOS 13 minimum. Node.js, Terminal et Ableton Live ne sont pas nécessaires pour ouvrir l’accueil.
 
-```sh
-npm run pack:teacher:mac
-```
+## Sécurité du premier lancement
 
-L’application se trouve dans `release/Studio Link Professeur-darwin-arm64/`. Sa signature locale est vérifiée pendant la construction. Voir le [guide de construction](../../docs/PACKAGING.md).
+Cette version de test a une signature ad hoc. Elle n’est pas signée avec un certificat Developer ID et n’a pas été notariée par Apple. macOS peut bloquer son ouverture après téléchargement. Vérifier la provenance et [l’empreinte SHA-256](../SHA256SUMS.txt). Si l’ouverture reste bloquée, suivre les règles de votre établissement et consulter la [documentation Apple sur les alertes d’ouverture](https://support.apple.com/fr-fr/102445). Ne désactivez pas les protections du Mac.
 
-Le sous-dossier `Verification` contient uniquement l’assemblage macOS produit sous Linux pour vérifier les fichiers. Il lui manque la signature locale complète. Utiliser les sources ci-dessus pour l’essai sur Mac.
+## Pour le développement uniquement
+
+Le fichier `Studio-Link-0.1.1-sources.zip` contient le code source. Le sous-dossier `Verification` conserve l’ancien assemblage technique sous Linux. Pour reconstruire l’application, suivre [le guide de construction](../../docs/PACKAGING.md) avec le code à jour de la branche `dev`.

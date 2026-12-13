@@ -1,4 +1,5 @@
 0662f3be3a12621e72fd1492065bfb9ff5b5a50aff644d1283ca97b00db30ab0  Eleve-Windows/Studio-Link-0.1.1-student-win32-x64.zip
-a0a1ed95901de0f7a56dac819560aad4e5de9cf0587a25ea529eed28633715d3  Professeur-Mac/Studio-Link-0.1.1-sources.zip
+b86693c5c6f35145c316ec1c137d037193bbc6756d752a5696ae22c2ee77aaa9  Professeur-Mac/Studio-Link-0.1.1-professeur-mac.zip
+81df3e6e5d51c8baefdb04a732fe05e1c12fb7939b2966f26e8cabfa0157e9c7  Professeur-Mac/Studio-Link-0.1.1-sources.zip
 9a3f14500c7512bfa1d3debd7dcd144793577c35c0593902c4f97d6f466051e9  Professeur-Windows/Studio-Link-0.1.1-teacher-win32-x64.zip
 5472793865f19ce723ae423b790aae5d73a31e614684d457d02ab2ad3f15aa16  Professeur-Mac/Verification/Studio-Link-0.1.1-teacher-darwin-arm64.zip
