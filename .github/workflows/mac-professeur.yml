@@ -38,7 +38,6 @@ jobs:
       - name: Lancer la copie extraite et vérifier son accueil
         run: node tests/mac-app.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: success() || failure()
         with:
           name: Studio-Link-Professeur-Mac
           path: release/Studio-Link-Professeur-Mac.zip

@@ -112,15 +112,35 @@ async function cleanElectronPlist({ buildPath }) {
   await writeFile(infoPath, plist.build(info))
 }
 
-// Le framework est déjà signé par Packager sur Mac. Sceller ensuite chaque
-// assistant renommé, puis le conteneur, sans certificat et sans horodatage réseau.
+// Sceller de l’intérieur vers l’extérieur. Certains frameworks Electron sont
+// distribués avec le binaire signé mais sans leur enveloppe de ressources.
 async function signLocally(bundle) {
   const frameworks = join(bundle, 'Contents', 'Frameworks')
-  const helpers = (await readdir(frameworks)).filter((n) => n.endsWith('.app'))
-  for (const path of [...helpers.map((name) => join(frameworks, name)), bundle]) {
+  const entries = await readdir(frameworks)
+  function sign(path) {
     execFileSync('codesign', ['--force', '--sign', '-', '--timestamp=none', path])
   }
-  execFileSync('codesign', ['--verify', '--deep', '--strict', bundle])
+  for (const name of entries.filter((n) => n.endsWith('.framework'))) {
+    const framework = join(frameworks, name)
+    const active = join(framework, 'Versions', 'Current')
+    // Uniquement les exécutables imbriqués du runtime Electron verrouillé.
+    const embedded =
+      name === 'Squirrel.framework'
+        ? ['Resources/ShipIt']
+        : name === 'Electron Framework.framework'
+          ? [
+              'Helpers/app_shim_loader',
+              'Helpers/chrome_crashpad_handler',
+              'Libraries/libffmpeg.dylib',
+              'Libraries/libvk_swiftshader.dylib',
+            ]
+          : []
+    for (const file of embedded) sign(join(active, file))
+    sign(framework)
+  }
+  for (const name of entries.filter((n) => n.endsWith('.app'))) sign(join(frameworks, name))
+  sign(bundle)
+  execFileSync('codesign', ['--verify', '--deep', '--strict', '--verbose=2', bundle])
 }
 
 async function archive(folder) {
@@ -211,7 +231,12 @@ try {
       throw new Error('Ressource absente ou altérée : ' + target)
     }
   }
-  if (mac && process.platform === 'darwin') await signLocally(bundle)
+  if (mac && process.platform === 'darwin') {
+    // Conserver les licences quand le Finder copie seulement le .app.
+    for (const license of ['LICENSE', 'LICENSES.chromium.html'])
+      await copyFile(join(folder, license), join(resources, license))
+    await signLocally(bundle)
+  }
   if (mac && process.platform !== 'darwin')
     console.warn('Mac sans signature locale. Reconstruire sur macOS avant essai.')
   await mkdir(out, { recursive: true })
