@@ -1,0 +1,10 @@
+node_modules/
+work/
+dist/
+release/
+__pycache__/
+*.pyc
+.DS_Store
+*.key
+*.log
+.env*
