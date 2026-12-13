@@ -8,7 +8,10 @@ function listen<T>(name: string, run: (value: T) => void) {
     ipcRenderer.off(name, receive)
   }
 }
+const edition = process.argv.find((arg) => arg.startsWith('--studio-edition='))?.split('=')[1]
+if (edition !== 'teacher' && edition !== 'student') throw new Error('Édition inconnue.')
 const api: API = {
+  role: edition,
   act: (action: Action) => ipcRenderer.invoke('action', action),
   subscribe: (listener) => listen<State>('state', listener),
   frames: (listener) => listen<Frame>('image', listener),

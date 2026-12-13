@@ -85,6 +85,7 @@ function injectTestAPI(student: boolean) {
     frames.forEach((fn) => fn({ id, bytes }))
   }
   platform.studio = {
+    role: student ? 'student' : 'teacher',
     indicator: false,
     act(action) {
       return platform.classroomAction(action)
@@ -242,6 +243,16 @@ function button(page: Page, name: string | RegExp) {
   return page.getByRole('button', { name, exact: typeof name === 'string' })
 }
 
+async function checkWelcome(page: Page, role: API['role']) {
+  const teacher = role === 'teacher'
+  await page.getByRole('heading', { level: 1, name: 'Studio Link', exact: true }).waitFor()
+  assert.match(await page.locator('.edition').innerText(), teacher ? /Professeur/iu : /Élève/iu)
+  assert.equal(await button(page, teacher ? 'Rejoindre une séance' : 'Créer une séance').count(), 0)
+  assert.equal(await button(page, 'Réglages').count(), teacher ? 0 : 1)
+  assert.equal(await button(page, /démo/iu).count(), teacher ? 1 : 0)
+  assert.equal(await button(page, /pont/iu).count(), 0)
+}
+
 async function assertPicture(page: Page, width: number) {
   await page.waitForFunction((expected) => {
     const image = document.querySelector<HTMLImageElement>('img.frame')
@@ -276,7 +287,8 @@ test(
     const host = await startLiveHost(t)
     if (!host) return
     const prof = await terminal(t, teacher, origin, 0)
-    await button(teacher, /^Professeur/).click()
+    await checkWelcome(teacher, 'teacher')
+    await button(teacher, 'Créer une séance').click()
     await teacher.getByLabel('Nom de la salle').fill('Studio de test')
     await teacher.getByRole('combobox').selectOption(loopback)
     await button(teacher, 'Ouvrir la salle').click()
@@ -285,7 +297,12 @@ test(
     assert.ok(code === prof.session.state.code)
     const pupil = await terminal(t, student, origin, prof.session.portNumber, host)
     const station = () => prof.session.state.stations[0]!
-    await button(student, /^Élève/).click()
+    await checkWelcome(student, 'student')
+    await button(student, 'Réglages').click()
+    await student.getByRole('dialog').getByText('Pont Ableton Live').waitFor()
+    await student.getByText('Clé configurée').waitFor()
+    await button(student, 'Fermer').click()
+    await button(student, 'Rejoindre une séance').click()
     await student.getByLabel('Nom du poste').fill('PC test')
     await student.getByLabel('Adresse du professeur').fill(loopback)
     await student.getByLabel('Code de séance').fill(code)
@@ -395,8 +412,8 @@ test(
     await button(teacher, 'Retour à la salle').click()
     await button(teacher, 'Terminer').click()
     await button(teacher, 'Terminer la séance').click()
-    await student.getByText('Bienvenue dans Studio Link').waitFor()
-    await teacher.getByText('Bienvenue dans Studio Link').waitFor()
+    await checkWelcome(student, 'student')
+    await checkWelcome(teacher, 'teacher')
     t.diagnostic('Arrêt élève, source synthétique terminée, disparition des données et fin de séance.')
     assert.deepEqual(prof.errors, [])
     assert.deepEqual(pupil.errors, [])

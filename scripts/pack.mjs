@@ -19,11 +19,23 @@ import { extractFile } from '@electron/asar'
 import { packager } from '@electron/packager'
 import plist from 'plist'
 
-const platform = process.argv[2]
-if (!['win32', 'darwin'].includes(platform)) throw new Error('Choisir win32 ou darwin.')
+const [platform, role, ...extra] = process.argv.slice(2)
 const mac = platform === 'darwin'
+const student = role === 'student'
+const supported = (role === 'teacher' && mac) || ((student || role === 'teacher') && platform === 'win32')
+if (extra.length || !supported) {
+  throw new Error('Cible non prise en charge. Choisir darwin teacher, win32 teacher ou win32 student.')
+}
 const arch = mac ? 'arm64' : 'x64'
-const pkg = JSON.parse(await readFile('package.json', 'utf8'))
+// Le manifeste de chaque paquet fixe son rôle, son identité et son profil Electron.
+// Ne jamais modifier celui des sources, y compris lors de constructions parallèles.
+const pkg = {
+  ...JSON.parse(await readFile('package.json', 'utf8')),
+  studioRole: role,
+  name: 'studio-link-' + role,
+  productName: student ? 'Studio Link Élève' : 'Studio Link Professeur',
+  appId: 'org.studiolink.classroom.' + role,
+}
 const { packages } = JSON.parse(await readFile('package-lock.json', 'utf8'))
 const runtime = Object.entries(packages).filter(([path, mod]) => path && !mod.dev)
 const checksums = JSON.parse(await readFile('node_modules/electron/checksums.json', 'utf8'))
@@ -36,7 +48,7 @@ const app = join(scratch, 'app')
 // d'environnement du poste de développement ne doit partir dans l'application.
 async function prepareApp() {
   await mkdir(app)
-  await copyFile('package.json', join(app, 'package.json'))
+  await writeFile(join(app, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
   for (const dir of ['dist', ...runtime.map(([path]) => path)]) {
     await cp(dir, join(app, dir), {
       recursive: true,
@@ -57,23 +69,43 @@ async function prepareApp() {
   }
 }
 
-// Le bridge est copiable tel quel dans Live. Ne jamais embarquer de configuration
-// locale, de cache Python ou de jeton généré lors d'une précédente installation.
-async function copyResources(from, dest, pattern) {
-  const folder = join(scratch, dest)
-  await mkdir(folder)
-  for (const file of await readdir(from, { withFileTypes: true })) {
-    if (file.isFile() && pattern.test(file.name)) {
-      await copyFile(join(from, file.name), join(folder, file.name))
-    }
+// Seuls ces fichiers peuvent sortir de l'ASAR. La clé du pont est créée sur le PC.
+const resourcesToCopy = [
+  ['assets/brand/studio-link.ico', 'brand/studio-link.ico'],
+  ['assets/brand/studio-link.icns', 'brand/studio-link.icns'],
+  ['dist/NOTICES.txt', 'NOTICES.txt'],
+]
+if (student) {
+  resourcesToCopy.push(
+    ['bridge/StudioLink/__init__.py', 'StudioLink/__init__.py'],
+    ['bridge/StudioLink/server.py', 'StudioLink/server.py'],
+  )
+}
+
+async function prepareResources() {
+  const folders = new Set()
+  for (const [source, target] of resourcesToCopy) {
+    if (!(await lstat(source)).isFile()) throw new Error('Ressource invalide : ' + source)
+    const path = join(scratch, target)
+    await mkdir(dirname(path), { recursive: true })
+    await copyFile(source, path)
+    folders.add(join(scratch, target.split('/')[0]))
   }
-  return folder
+  return [...folders]
 }
 
 async function cleanElectronPlist({ buildPath }) {
   const infoPath = join(buildPath, 'Electron.app', 'Contents', 'Info.plist')
   const info = plist.parse(await readFile(infoPath, 'utf8'))
-  for (const key of ['AudioCapture', 'BluetoothAlways', 'BluetoothPeripheral', 'Camera', 'Microphone']) {
+  for (const key of [
+    'AudioCapture',
+    'BluetoothAlways',
+    'BluetoothPeripheral',
+    'Camera',
+    'Microphone',
+    'ScreenCapture',
+    'ScreenRecording',
+  ]) {
     delete info['NS' + key + 'UsageDescription']
   }
   delete info.NSAppTransportSecurity
@@ -92,7 +124,7 @@ async function signLocally(bundle) {
 }
 
 async function archive(folder) {
-  const filename = `Studio-Link-${pkg.version}-${platform}-${arch}.zip`
+  const filename = `Studio-Link-${pkg.version}-${role}-${platform}-${arch}.zip`
   const temp = join(scratch, filename)
   const base = basename(folder)
   const opts = { cwd: dirname(folder), stdio: 'inherit' }
@@ -113,38 +145,47 @@ async function archive(folder) {
 
 try {
   await prepareApp()
-  const bridge = await copyResources('bridge/StudioLink', 'StudioLink', /^[\w-]+\.py$/)
-  const brand = await copyResources('assets/brand', 'brand', /^[\w-]+\.(?:icns|ico)$/)
-  const [folder] = await packager({
+  const extraResource = await prepareResources()
+  const [packed] = await packager({
     name: pkg.productName,
     appVersion: pkg.version,
-    appBundleId: 'org.studiolink.classroom',
+    appBundleId: pkg.appId,
     appCategoryType: 'public.app-category.education',
     dir: app,
-    out,
+    out: join(scratch, 'packed'),
     platform,
     arch,
     tmpdir: scratch,
-    overwrite: true,
+    win32metadata: { OriginalFilename: pkg.productName + '.exe' },
     electronVersion: pkg.devDependencies.electron,
     download: { checksums, cacheRoot: resolve('work/cache/electron'), tempDirectory: scratch },
     asar: true,
     prune: false, // Seuls les modules de production du verrou ont été copiés.
-    extraResource: [bridge, brand, join(app, 'dist/NOTICES.txt')],
-    icon: join(brand, mac ? 'studio-link.icns' : 'studio-link.ico'),
+    extraResource,
+    icon: join(scratch, 'brand', mac ? 'studio-link.icns' : 'studio-link.ico'),
     afterExtract: mac ? [cleanElectronPlist] : [],
     extendInfo: {
-      NSLocalNetworkUsageDescription: 'Ouvrir ou rejoindre une séance Studio Link sur votre réseau local.',
-      NSScreenCaptureUsageDescription:
-        'Partager l’écran choisi avec le professeur pendant la séance autorisée.',
+      NSLocalNetworkUsageDescription:
+        'Accueillir les postes élèves dans une séance Studio Link sur votre réseau local.',
     },
   })
-  if (!folder) throw new Error('Paquet non produit. Pour macOS, relancer la construction sur le Mac.')
+  if (!packed) throw new Error('Paquet non produit. Pour macOS, relancer la construction sur le Mac.')
+  // Packager décompose les accents. Windows distingue « É » de « E » + accent.
+  // Garder les noms NFC de la documentation et du manifeste, même dans le ZIP.
+  const folder = join(scratch, pkg.productName + '-' + platform + '-' + arch)
+  await rename(packed, folder)
+  if (!mac) {
+    const expected = pkg.productName + '.exe'
+    const found = (await readdir(folder)).find((name) => name.normalize('NFC') === expected)
+    if (!found) throw new Error('Exécutable absent : ' + expected)
+    if (found !== expected) await rename(join(folder, found), join(folder, expected))
+  }
   const bundle = join(folder, pkg.productName + '.app')
   const resources = mac ? join(bundle, 'Contents/Resources') : join(folder, 'resources')
   const asar = join(resources, 'app.asar')
   for (const file of [
     pkg.main,
+    'dist/electron/edition.js',
     'dist/electron/preload.cjs',
     'dist/ui/index.html',
     'dist/NOTICES.txt',
@@ -158,13 +199,14 @@ try {
       throw new Error('Module différent du verrou : ' + path)
     }
   }
-  for (const [source, target] of [
-    ['bridge/StudioLink/__init__.py', 'StudioLink/__init__.py'],
-    ['bridge/StudioLink/server.py', 'StudioLink/server.py'],
-    ['assets/brand/studio-link.ico', 'brand/studio-link.ico'],
-    ['assets/brand/studio-link.icns', 'brand/studio-link.icns'],
-    ['dist/NOTICES.txt', 'NOTICES.txt'],
-  ]) {
+  const manifest = JSON.parse(extractFile(asar, 'package.json'))
+  for (const key of ['name', 'productName', 'version', 'appId', 'studioRole']) {
+    if (manifest[key] !== pkg[key]) throw new Error('Manifeste incorrect : ' + key)
+  }
+  if (!student && (await readdir(resources)).includes('StudioLink')) {
+    throw new Error('Pont Live interdit dans le paquet professeur.')
+  }
+  for (const [source, target] of resourcesToCopy) {
     if (!(await readFile(source)).equals(await readFile(join(resources, target)))) {
       throw new Error('Ressource absente ou altérée : ' + target)
     }
@@ -172,7 +214,18 @@ try {
   if (mac && process.platform === 'darwin') await signLocally(bundle)
   if (mac && process.platform !== 'darwin')
     console.warn('Mac sans signature locale. Reconstruire sur macOS avant essai.')
-  await archive(folder)
+  await mkdir(out, { recursive: true })
+  const destination = join(out, basename(folder))
+  if ((await readdir(out)).some((name) => name.normalize('NFC') === basename(folder))) {
+    // Refuser de remplacer un dossier sans le manifeste du même produit.
+    const previous = join(destination, relative(folder, asar))
+    if (JSON.parse(extractFile(previous, 'package.json')).name !== pkg.name) {
+      throw new Error('Dossier de sortie inattendu : ' + destination)
+    }
+    await rename(destination, join(scratch, 'previous'))
+  }
+  await rename(folder, destination)
+  await archive(destination)
 } finally {
   await rm(scratch, { recursive: true, force: true })
 }

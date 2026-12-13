@@ -248,6 +248,107 @@ async function visit(t, browser, origin, width, height) {
   assert.deepEqual([...problems], [])
 }
 
+async function motion(t, browser, origin, width, height) {
+  const page = await browser.newPage({
+    viewport: { width, height },
+    reducedMotion: 'no-preference',
+    serviceWorkers: 'block',
+  })
+  t.after(() => page.close())
+  page.setDefaultTimeout(7500)
+  const errors = []
+  page.on('pageerror', (err) => errors.push(err.message))
+  await page.goto(origin + '/index.html')
+  const icon = page.locator('.app-icon')
+  const wave = page.locator('canvas.wave')
+  const still = () => wave.evaluate((c) => c.toDataURL())
+  const sample = async (ms) =>
+    page.evaluate((ms) => {
+      const group = document.querySelector('.welcome').getAnimations({ subtree: true })
+      for (const animation of group) {
+        animation.pause()
+        animation.currentTime = ms
+      }
+      const el = document.querySelector('.app-icon')
+      const box = el.getBoundingClientRect()
+      return {
+        count: group.length,
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2,
+        width: box.width,
+        opacity: Number(getComputedStyle(el).opacity),
+        text: Number(getComputedStyle(document.querySelector('.identity')).opacity),
+      }
+    }, ms)
+  await icon.waitFor({ state: 'attached' })
+  const start = await sample(400)
+  assert.ok(start.count >= 5, 'L’ouverture démarre dès le premier affichage')
+  assert.ok(Math.abs(start.x - width / 2) < 1 && Math.abs(start.y - height / 2) < 2, JSON.stringify(start))
+  assert.ok(start.opacity > 0.9 && !start.text)
+  await page.screenshot({ path: join(output, width + '-centre.png') })
+  const travel = await sample(900)
+  assert.ok(travel.y < start.y - 5 && travel.width < start.width)
+  await page.screenshot({ path: join(output, width + '-mouvement.png') })
+  await page.evaluate(() =>
+    document
+      .querySelector('.welcome')
+      .getAnimations({ subtree: true })
+      .forEach((a) => a.play()),
+  )
+  await page.waitForFunction(
+    () => document.querySelector('.welcome').getAnimations({ subtree: true }).length === 0,
+  )
+  const end = await sample(0)
+  assert.ok(end.y < travel.y && end.width < travel.width && end.text === 1)
+  assert.equal(await icon.count(), 1)
+  await page.screenshot({ path: join(output, width + '-arrivee.png') })
+  const initial = await still()
+  await page.waitForTimeout(300)
+  assert.ok(initial !== (await still()), 'Onde active après la fin de l’entrée')
+  await button(page, 'Mettre l’onde en pause').click()
+  const frozen = await still()
+  await page.waitForTimeout(240)
+  assert.ok(frozen === (await still()), 'Pause stable')
+  await button(page, 'Animer l’onde').click()
+  await page.waitForTimeout(260)
+  assert.ok(frozen !== (await still()), 'Reprise de l’onde')
+  await button(page, 'Rejouer l’animation').click()
+  assert.ok((await sample(410)).count >= 5)
+  await page.keyboard.press('Escape')
+  assert.equal((await sample(0)).count, 0, 'Échap interrompt l’entrée')
+  await button(page, 'Rejouer l’animation').click()
+  await page.setViewportSize({ width: width + 110, height: height + 8 })
+  await page.waitForFunction(() => document.querySelector('.splash').getAnimations().length === 0)
+  assert.ok(Math.abs((await icon.boundingBox()).x + end.width / 2 - (width + 110) / 2) < 3)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await button(page, 'Rejouer l’animation').waitFor({ state: 'hidden' })
+  const reduced = await still()
+  await page.waitForTimeout(250)
+  assert.ok(reduced === (await still()), 'La préférence système met fin au mouvement')
+  await page.reload()
+  await icon.waitFor()
+  assert.equal((await sample(0)).count, 0, 'Pas d’entrée en mouvement réduit')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await button(page, 'Explorer la démo').click()
+  await button(page, 'Quitter la démo').click()
+  await button(page.getByRole('dialog'), 'Quitter la démo').click()
+  await icon.waitFor()
+  assert.equal(
+    await page.locator('.splash').evaluate((el) => el.getAnimations().length),
+    0,
+    'Pas de nouvelle introduction au retour',
+  )
+  assert.deepEqual(errors, [])
+  t.diagnostic(
+    'Centre puis arrivée du logo (px) ' +
+      start.y.toFixed(1) +
+      ' → ' +
+      travel.y.toFixed(1) +
+      ' → ' +
+      end.y.toFixed(1),
+  )
+}
+
 test('Démo locale sur le bundle de production', async (t) => {
   const origin = await serve(t)
   await mkdir(output, { recursive: true })
@@ -266,6 +367,12 @@ test('Démo locale sur le bundle de production', async (t) => {
   })
   t.after(() => browser.close())
   t.diagnostic('Chromium ' + browser.version() + ' · captures dans work/ui/')
+  for (const [w, h] of [
+    [1370, 890],
+    [390, 844],
+  ]) {
+    await t.test('Entrée et onde animée ' + w, async (sub) => motion(sub, browser, origin, w, h))
+  }
   for (const [width, height] of sizes) {
     await t.test(width + ' × ' + height, async (sub) => visit(sub, browser, origin, width, height))
   }

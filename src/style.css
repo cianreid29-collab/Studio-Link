@@ -287,6 +287,7 @@ hr {
   gap: 22px;
 }
 .welcome > footer {
+  min-height: 65px;
   margin-top: auto;
   color: #96a6b6;
   padding: 20px 4vw;
@@ -330,11 +331,25 @@ hr {
   width: 100%;
   height: 100%;
   inset: 0;
-  opacity: 0.82;
+  pointer-events: none;
   z-index: -1;
+}
+.replay {
+  display: grid;
+  border-radius: 25%;
+}
+.replay .app-icon {
+  transition: filter 0.35s ease;
+}
+.replay:hover .app-icon {
+  filter: drop-shadow(0 10px 24px #02090bd6) drop-shadow(0 0 22px #18e5d243);
+}
+.motion-control {
+  margin-right: 8px;
 }
 .app-icon {
   position: relative;
+  aspect-ratio: 1;
   width: clamp(103px, 14vh, 142px);
   filter: drop-shadow(0 10px 24px #02090bd6) drop-shadow(0 0 13px #18e5d217);
 }
@@ -343,16 +358,79 @@ hr {
   font-size: clamp(31px, 3vw, 42px);
   letter-spacing: -0.043em;
 }
-.start > p {
+.start > p,
+.identity p {
   margin-top: 9px;
   font-size: 16px;
 }
+.welcome:not(.delivery) .start {
+  flex: 1;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-bottom: clamp(40px, 16vh, 185px);
+}
+.identity h1 {
+  font-size: clamp(40px, 5.6vh, 56px);
+  letter-spacing: -0.05em;
+  font-weight: 690;
+}
+.edition {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px auto 8px;
+  padding: 5px 13px;
+  border-radius: 30px;
+  border: 1px solid #00d6b045;
+  background: #00d6b011;
+  color: #58efcf;
+  font-weight: 570;
+}
+.edition.violet {
+  border-color: #aa8bff52;
+  background: #a483ff17;
+  color: #c3aeff;
+}
+.edition .lucide {
+  width: 16px;
+  height: 16px;
+}
+.identity {
+  padding-inline: 16px;
+}
+.launch-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 13px;
+  margin: clamp(22px, 4.3vh, 46px) auto 0;
+  flex-wrap: wrap;
+  padding: 0 15px;
+}
+.launch-actions .btn {
+  min-height: 49px;
+  border-radius: 12px;
+  padding-inline: 23px;
+  font-size: 15px;
+  gap: 13px;
+}
+.launch-actions .demo-link {
+  margin: 0;
+}
+.launch .lucide:last-child {
+  transition: transform 0.2s ease;
+}
+.launch:hover .lucide:last-child {
+  transform: translateX(3px);
+}
 .roles {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(12px, 1.4vw, 20px);
   margin: clamp(25px, 4.5vh, 50px) auto 24px;
-  max-width: 722px;
+  max-width: 984px;
   padding: 0 16px;
 }
 .role {
@@ -438,7 +516,7 @@ hr {
 .demo-link .lucide:first-child {
   color: #50e0cb;
 }
-.demo-link .lucide:last-child {
+.demo-link .lucide:last-child:not(:first-child) {
   width: 15px;
   color: #9eb0bd;
 }
@@ -1487,6 +1565,9 @@ dialog .end {
   .student > header {
     padding-block: 14px;
   }
+  .welcome:not(.delivery) .start {
+    padding-bottom: 5vh;
+  }
   .splash {
     height: 125px;
   }
@@ -1534,6 +1615,9 @@ dialog .end {
   }
 }
 @media (max-width: 760px) {
+  .welcome:not(.delivery) .start {
+    padding-bottom: 7vh;
+  }
   .roles {
     grid-template-columns: 1fr;
     max-width: 375px;
@@ -1564,7 +1648,8 @@ dialog .end {
     font-size: 11px;
     gap: 4px;
   }
-  .welcome > footer .mono {
+  .welcome > footer .mono,
+  .welcome > footer i {
     display: none;
   }
   .dashboard {
@@ -1712,7 +1797,7 @@ dialog .end {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *:not(#startup) {
     transition: none !important;
     animation: none !important;
   }
@@ -1729,6 +1814,46 @@ dialog .end {
 .delivery .roles {
   margin-bottom: 14px;
 }
+.delivery .launch-actions {
+  margin-top: 0;
+}
+.delivery .role {
+  padding: clamp(16px, 1.85vw, 26px);
+}
+.delivery .role strong {
+  font-size: clamp(17px, 1.56vw, 22px);
+}
+.delivery .role > span:last-child {
+  font-size: clamp(12px, 1.08vw, 14px);
+}
+.delivery .arr {
+  top: 22px;
+  right: 18px;
+}
+@media (max-height: 740px) {
+  .delivery .splash {
+    height: 100px;
+  }
+  .delivery .app-icon {
+    width: 83px;
+  }
+  .delivery .role {
+    padding: 14px 20px;
+  }
+  .delivery .roles {
+    margin-block: 15px 6px;
+  }
+  .delivery .delivery-links {
+    margin-bottom: 8px;
+  }
+  .delivery .launch-actions .btn {
+    min-height: 40px;
+  }
+  .delivery .role strong {
+    margin-top: 9px;
+  }
+}
+
 .delivery-links {
   justify-content: center;
   flex-wrap: wrap;
@@ -1779,7 +1904,14 @@ dialog .end {
     gap: 12px;
     margin-top: 18px;
   }
+  .delivery .role {
+    padding: 14px 36px 14px 66px;
+  }
   .delivery .role-icon {
+    position: absolute;
+    top: 50%;
+    left: 14px;
+    transform: translateY(-50%);
     width: 39px;
     height: 39px;
   }
@@ -1788,13 +1920,18 @@ dialog .end {
     height: 21px;
   }
   .delivery .role strong {
-    font-size: 19px;
+    margin-top: 0;
+    font-size: 17px;
   }
   .delivery .role > span:last-child {
     font-size: 13px;
   }
   .delivery .arr {
-    top: 22px;
+    top: 50%;
+    transform: translateY(-50%);
+    right: 12px;
+    width: 26px;
+    height: 26px;
   }
   .delivery .steps section {
     gap: 10px;

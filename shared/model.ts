@@ -122,7 +122,9 @@ export interface DisplayOption {
 }
 export type Response = { ok: true; displays?: DisplayOption[] } | { ok: false; error: string }
 export type Frame = { id: string; bytes: Uint8Array }
+export type Role = 'teacher' | 'student'
 export interface API {
+  readonly role: Role
   act: (action: Action) => Promise<Response>
   subscribe: (listener: (state: State) => void) => () => void
   frames: (listener: (frame: Frame) => void) => () => void

@@ -1,7 +1,9 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import {
   ArrowRight,
   ArrowLeft,
+  Play,
+  Pause,
   Headphones,
   Settings,
   Monitor,
@@ -13,35 +15,11 @@ import {
   Loader,
   RefreshCw,
 } from 'lucide-react'
-import { AppIcon, Brand, useStudio } from './common'
-
+import { AppIcon, Brand, native, useStudio } from './common'
+import { version } from '../package.json'
 import { Downloads, delivery } from './Delivery'
+import { useEntrance, Wave } from './Motion'
 
-function Wave() {
-  return (
-    <svg className="wave" aria-hidden viewBox="0 0 1200 250" preserveAspectRatio="none">
-      <defs>
-        <linearGradient id="waveGradient">
-          <stop stopColor="#00d6b0" stopOpacity="0" />
-          <stop offset=".23" stopColor="#19efd5" />
-          <stop offset=".5" stopColor="#8cffe5" />
-          <stop offset=".75" stopColor="#a693ff" />
-          <stop offset="1" stopColor="#8b5cf6" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {Array.from({ length: 34 }, (_, i) => (
-        <path
-          key={i}
-          d={`M-20 ${120 - i} C 130 ${120 + 5 * i} 205 ${-55 + 2 * i} 358 ${132 - i * 0.2} S 520 ${110 - i * 2.4} 608 124 S 740 ${185 + 1.4 * i} 862 ${112 - i * 0.6} S 1040 ${84 + i * 5} 1230 116`}
-          fill="none"
-          stroke="url(#waveGradient)"
-          opacity={0.15 + i * 0.007}
-          strokeWidth={0.85}
-        />
-      ))}
-    </svg>
-  )
-}
 function Form({ host, back }: { host: boolean; back: () => void }) {
   const { s, act, notice } = useStudio()
   const [name, setName] = useState(host ? 'Salle de musique' : 'PC 01')
@@ -171,9 +149,14 @@ function Form({ host, back }: { host: boolean; back: () => void }) {
 }
 export function Welcome({ launch }: { launch: () => void }) {
   const { modal, s, act } = useStudio()
-  const [mode, set] = useState<'host' | 'join' | null>(null)
+  const [form, showForm] = useState(false)
+  const home = useRef<HTMLElement>(null)
+  const { quiet, replay } = useEntrance(home, form)
+  const [paused, pause] = useState(false)
+  const motionLabel = paused ? 'Animer l’onde' : 'Mettre l’onde en pause'
+  const student = native?.role === 'student'
   return (
-    <main className={delivery ? 'welcome delivery' : 'welcome'}>
+    <main ref={home} className={delivery ? 'welcome delivery' : 'welcome'}>
       <header className="row spread">
         <Brand />
         <div className="row">
@@ -181,7 +164,7 @@ export function Welcome({ launch }: { launch: () => void }) {
             <Headphones />
             Guide Link Audio
           </button>
-          {!delivery && (
+          {student && (
             <button
               className="icon"
               aria-label="Réglages"
@@ -193,72 +176,71 @@ export function Welcome({ launch }: { launch: () => void }) {
           )}
         </div>
       </header>
-      {mode ? (
+      {form ? (
         <div className="form-area">
-          <Form host={mode === 'host'} back={() => set(null)} />
+          <Form host={!student} back={() => showForm(false)} />
         </div>
       ) : (
         <div className="start">
           <div className="splash">
-            <Wave />
-            <AppIcon />
+            <Wave paused={quiet || paused} />
+            {quiet ? (
+              <AppIcon />
+            ) : (
+              <button
+                type="button"
+                className="replay"
+                onClick={replay}
+                title="Rejouer l’animation"
+                aria-label="Rejouer l’animation"
+              >
+                <AppIcon />
+              </button>
+            )}
           </div>
           {delivery ? (
             <Downloads />
           ) : (
-            <>
-              <h1>Bienvenue dans Studio Link</h1>
-              <p>Choisissez votre rôle pour cette séance.</p>
-              <div className="roles">
-                <button
-                  aria-label="Professeur"
-                  className="role glass"
-                  disabled={!s.native}
-                  onClick={() => {
-                    set('host')
-                    void act({ type: 'refresh' })
-                  }}
-                >
-                  <span className="role-icon">
-                    <Presentation />
-                  </span>
-                  <span className="arr">
-                    <ArrowRight />
-                  </span>
-                  <strong>Professeur</strong>
-                  <span>
-                    Créer une séance et accompagner <br />
-                    les élèves dans Ableton Live.
-                  </span>
-                </button>
-                <button
-                  aria-label="Élève"
-                  className="role violet glass"
-                  disabled={!s.native}
-                  onClick={() => set('join')}
-                >
-                  <span className="role-icon violet">
-                    <Monitor />
-                  </span>
-                  <span className="arr">
-                    <ArrowRight />
-                  </span>
-                  <strong>Élève</strong>
-                  <span>
-                    Rejoindre une séance et partager <br />
-                    mon travail avec le professeur.
-                  </span>
-                </button>
+            <div className="identity">
+              <h1>Studio Link</h1>
+              <div className={'edition' + (student ? ' violet' : '')}>
+                {student ? <Monitor /> : <Presentation />}
+                {student ? 'Élève' : native ? 'Professeur' : 'Aperçu professeur'}
               </div>
-            </>
+              <p>
+                {student
+                  ? 'Partagez votre travail dans Ableton Live et demandez de l’aide.'
+                  : 'Accompagnez vos élèves en direct dans Ableton Live.'}
+              </p>
+            </div>
           )}
-          <button className="btn demo-link" onClick={launch}>
-            <PanelsTopLeft />
-            Explorer la démo
-            <ArrowRight />
-          </button>
-          {!s.native && !delivery && (
-            <p className="hint">Aperçu web · Les séances réelles nécessitent l’application de bureau.</p>
+          <div className="launch-actions">
+            {native && (
+              <button
+                className="btn primary launch"
+                disabled={!s.native}
+                onClick={() => {
+                  showForm(true)
+                  void act({ type: 'refresh' })
+                }}
+              >
+                {student ? 'Rejoindre une séance' : 'Créer une séance'}
+                <ArrowRight />
+              </button>
+            )}
+            {!student && (
+              <button
+                className={'btn ' + (native || delivery ? 'demo-link' : 'primary launch')}
+                onClick={launch}
+              >
+                <PanelsTopLeft />
+                Explorer la démo
+                {!native && <ArrowRight />}
+              </button>
+            )}
+          </div>
+          {!native && !delivery && (
+            <p className="hint">Les séances réelles nécessitent l’application de bureau.</p>
           )}
         </div>
       )}
@@ -268,8 +250,18 @@ export function Welcome({ launch }: { launch: () => void }) {
           Partage sur autorisation
         </span>
         <span className="row">
+          {!form && !quiet && (
+            <button
+              className="icon small ghost motion-control"
+              title={motionLabel}
+              aria-label={motionLabel}
+              onClick={() => pause(!paused)}
+            >
+              {paused ? <Play /> : <Pause />}
+            </button>
+          )}
           <Wifi />
-          Réseau local <i /> <span className="mono">v0.1.0</span>
+          Réseau local <i /> <span className="mono">v{version}</span>
         </span>
       </footer>
     </main>

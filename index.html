@@ -7,5 +7,16 @@
     <link rel="icon" href="/assets/brand/favicon.svg" />
     <title>Studio Link</title>
   </head>
-  <body style="margin:0;background:#0B0F14"><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+  <body style="margin:0;background:#0B0F14"><div id="root">
+    <style>
+      @keyframes startup-notice { to {visibility: visible} }
+      #startup { visibility:hidden;animation:startup-notice 0s 1.8s forwards;max-width:35rem;margin:20vh auto;padding:24px;color:#f0f7f7;font:16px/1.6 system-ui }
+      #startup code { color: #50f4db }
+    </style>
+    <main id="startup">
+      <h1>Studio Link</h1>
+      <p>Si cet écran reste affiché, ouvrez l’application Professeur ou Élève depuis son dossier. Le fichier index.html seul ne lance pas Studio Link.</p>
+      <p>Depuis les sources, utilisez Node.js 24 et exécutez <code>npm ci --ignore-scripts</code> puis <code>npm run start:teacher</code> ou <code>npm run start:student</code>.</p>
+    </main>
+  </div><script type="module" src="/src/main.tsx"></script></body>
 </html>

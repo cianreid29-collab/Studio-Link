@@ -1,10 +1,12 @@
 // Portail local de livraison. Seul l’aperçu authentifié du propriétaire doit exposer ce serveur.
 // Aucun accès aux séances, aucune API de contrôle, pas de répertoire servi à la volée.
 import { createServer } from 'node:http'
-import { createReadStream, readFileSync, readdirSync, lstatSync } from 'node:fs'
+import { existsSync, createReadStream, readFileSync, readdirSync, lstatSync } from 'node:fs'
 import { extname } from 'node:path'
 import { pipeline } from 'node:stream'
 
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+const prefix = 'Studio-Link-' + version
 const allow = new Map()
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -15,6 +17,7 @@ const types = {
   '.txt': 'text/plain; charset=utf-8',
   '.zip': 'application/zip',
   '.bundle': 'application/octet-stream',
+  '.mp4': 'video/mp4',
 }
 const html = Buffer.from(
   readFileSync('dist/ui/index.html', 'utf8').replace(
@@ -32,13 +35,18 @@ function register(url, path) {
 }
 for (const name of readdirSync('dist/ui/assets')) register('/assets/' + name, 'dist/ui/assets/' + name)
 for (const name of [
-  'Studio-Link-0.1.0-win32-x64.zip',
-  'Studio-Link-0.1.0-sources.zip',
-  'Studio-Link-0.1.0.bundle',
+  prefix + '-teacher-win32-x64.zip',
+  prefix + '-student-win32-x64.zip',
+  prefix + '-sources.zip',
+  prefix + '.bundle',
   'SHA256SUMS.txt',
   'BILAN.txt',
 ])
   register('/' + name, 'release/' + name)
+
+for (const name of ['Studio-Link-Professeur.mp4', 'Studio-Link-Eleve.mp4']) {
+  if (existsSync('release/' + name)) register('/' + name, 'release/' + name)
+}
 
 const server = createServer((req, res) => {
   const item = allow.get(req.url)

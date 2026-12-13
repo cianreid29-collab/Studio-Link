@@ -1,45 +1,70 @@
 import React, { useState } from 'react'
-import { Download, BookOpen, Laptop, Monitor, FileText, FolderGit2, ShieldCheck } from 'lucide-react'
+import {
+  Download,
+  BookOpen,
+  Laptop,
+  Monitor,
+  FileText,
+  FolderGit2,
+  ShieldCheck,
+  Presentation,
+} from 'lucide-react'
+import { version } from '../package.json'
 import { Dialog } from './common'
 
 export const delivery = !window.studio && !!document.querySelector('meta[name="studio-distribution"]')
+const prefix = './Studio-Link-' + version
+const apps = [
+  {
+    title: 'Mac · Professeur',
+    file: 'sources',
+    Icon: Laptop,
+    label: 'Sources et guides',
+    info: 'Apple Silicon · Node.js 24 requis',
+  },
+  {
+    title: 'Windows · Professeur',
+    file: 'teacher-win32-x64',
+    Icon: Presentation,
+    label: 'Application x64',
+    info: 'Version de test non signée',
+  },
+  {
+    title: 'Windows · Élève',
+    file: 'student-win32-x64',
+    Icon: Monitor,
+    label: 'Application x64',
+    info: 'Version de test non signée',
+  },
+]
 export function Downloads() {
   const [show, set] = useState(false)
   return (
     <>
       <h1>
-        Studio Link <span className="version">0.1.0</span>
+        Studio Link <span className="version">{version}</span>
       </h1>
-      <p>Installez la version de test sur les deux postes.</p>
+      <p>Téléchargez l’application de chaque poste.</p>
       <div className="roles">
-        <a className="role glass" href="./Studio-Link-0.1.0-sources.zip" download>
-          <span className="role-icon">
-            <Laptop />
-          </span>
-          <span className="arr">
-            <Download />
-          </span>
-          <strong>Mac · Professeur</strong>
-          <span>
-            Sources et guides · ZIP
-            <br />
-            Apple Silicon · Node.js 24 requis
-          </span>
-        </a>
-        <a className="role violet glass" href="./Studio-Link-0.1.0-win32-x64.zip" download>
-          <span className="role-icon violet">
-            <Monitor />
-          </span>
-          <span className="arr">
-            <Download />
-          </span>
-          <strong>Windows · Élève</strong>
-          <span>
-            Application x64 · ZIP
-            <br />
-            Version de test non signée
-          </span>
-        </a>
+        {apps.map(({ title, file, Icon, label, info }) => {
+          const accent = file.startsWith('student') ? ' violet' : ''
+          return (
+            <a key={file} className={'role glass' + accent} href={prefix + '-' + file + '.zip'} download>
+              <span className={'role-icon' + accent}>
+                <Icon />
+              </span>
+              <span className="arr">
+                <Download />
+              </span>
+              <strong>{title}</strong>
+              <span>
+                {label} · ZIP
+                <br />
+                {info}
+              </span>
+            </a>
+          )
+        })}
       </div>
       <div className="row delivery-links">
         <button className="btn ghost" onClick={() => set(true)}>
@@ -61,37 +86,42 @@ export function Downloads() {
             <section>
               <Laptop />
               <div>
-                <h3>Mac Apple Silicon</h3>
+                <h3>Professeur sur Mac Apple Silicon</h3>
                 <p>
-                  Installez Node.js 24 LTS. Décompressez les sources, ouvrez Terminal dans le dossier
-                  contenant package.json et exécutez ces deux commandes.
+                  Installez Node.js 24 LTS. Décompressez les sources et ouvrez Terminal dans le dossier
+                  contenant package.json.
                 </p>
-                <pre>npm ci --ignore-scripts{'\n'}npm start</pre>
+                <pre>npm ci --ignore-scripts{'\n'}npm run start:teacher</pre>
                 <p>
-                  Dans Studio Link, choisissez Professeur puis l’adresse du réseau privé et ouvrez la salle.
+                  Pour créer l’application autonome sur ce Mac, utilisez ensuite{' '}
+                  <code>npm run pack:teacher:mac</code>.
                 </p>
               </div>
             </section>
             <section>
               <Monitor />
               <div>
-                <h3>PC Windows x64</h3>
+                <h3>Professeur ou élève sur Windows x64</h3>
                 <p>
-                  Extrayez le ZIP complet et lancez Studio Link.exe. Si le système refuse le paquet non
-                  signé, utilisez les sources avec Node.js 24 et les commandes{' '}
-                  <code>npm.cmd ci --ignore-scripts</code> puis <code>npm.cmd start</code>.
+                  Extrayez le ZIP complet du rôle choisi. Lancez <strong>Studio Link Professeur.exe</strong>{' '}
+                  ou <strong>Studio Link Élève.exe</strong>. Si Windows bloque le programme non signé,
+                  consultez le guide de lancement depuis les sources dans README.md.
                 </p>
               </div>
             </section>
             <section>
               <ShieldCheck />
               <div>
-                <h3>Pont Live et appairage</h3>
+                <h3>Connexion des deux postes</h3>
                 <p>
-                  Sur le PC, fermez Live puis utilisez Réglages → Installer le pont. Sélectionnez le dossier
-                  Remote Scripts de la bibliothèque utilisateur. Relancez Live et choisissez StudioLink
-                  comme surface de contrôle. Passez en mode Élève, saisissez l’adresse et le code du Mac
-                  puis validez sur le Mac.
+                  Sur le PC élève, fermez Live puis utilisez Réglages → Installer le pont. Sélectionnez le
+                  dossier Remote Scripts de la bibliothèque utilisateur. Relancez Live et choisissez
+                  StudioLink comme surface de contrôle.
+                </p>
+                <p>
+                  Dans l’application Professeur, créez une séance sur le réseau privé. Dans l’application
+                  Élève, rejoignez-la avec l’adresse et le code affichés. Validez la demande côté
+                  professeur.
                 </p>
               </div>
             </section>
@@ -100,13 +130,13 @@ export function Downloads() {
               <div>
                 <h3>Essai privé</h3>
                 <p>
-                  Les instructions complètes sont dans README.md. Activez les partages séparément et coupez
-                  Link Audio dans Live. Vérifiez le bilan avant l’essai sur matériel.
+                  Les autorisations d’écran, de Live et de volume sont distinctes. L’écoute via Link Audio
+                  se règle et se coupe dans Live. Consultez le bilan avant l’essai sur matériel.
                 </p>
               </div>
             </section>
           </div>
-          <a className="btn" href="./Studio-Link-0.1.0.bundle" download>
+          <a className="btn" href={prefix + '.bundle'} download>
             <FolderGit2 />
             Historique Git local
           </a>

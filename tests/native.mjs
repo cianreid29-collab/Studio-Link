@@ -51,9 +51,24 @@ if (!process.send) {
   const apps = [],
     errors = []
   let python
-  async function main(who) {
+  const actionName = { teacher: 'Créer une séance', student: 'Rejoindre une séance' }
+  const button = (w, name) => w.getByRole('button', { name, exact: true })
+  const click = (w, name) => button(w, name).click()
+  async function checkWelcome(w, role) {
+    const teacher = role === 'teacher'
+    await w.getByRole('heading', { level: 1, name: 'Studio Link', exact: true }).waitFor()
+    assert.equal(await w.evaluate(() => window.studio.role), role)
+    assert.match(await w.locator('.edition').innerText(), teacher ? /Professeur/iu : /Élève/iu)
+    assert.ok(await button(w, actionName[role]).isEnabled())
+    assert.equal(await button(w, actionName[teacher ? 'student' : 'teacher']).count(), 0)
+    assert.equal(await button(w, 'Réglages').count(), teacher ? 0 : 1)
+    assert.equal(await w.getByRole('button', { name: /démo/iu }).count(), teacher ? 1 : 0)
+    assert.equal(await w.getByRole('button', { name: /pont/iu }).count(), 0)
+  }
+  async function main(role) {
     const app = await electron.launch({
-      args: ['--user-data-dir=' + join(tmp, who), '.'],
+      // Même racine de test : la séparation des profils incombe aux applications.
+      args: ['--user-data-dir=' + join(tmp, 'profiles'), '.', '--role=' + role],
       chromiumSandbox: true,
       timeout: 16000,
     })
@@ -62,9 +77,17 @@ if (!process.send) {
     await app.firstWindow()
     for (let i = 0; i < 60; i++) {
       for (const w of app.windows()) {
-        if (await w.locator('.welcome .role:enabled').count()) {
+        const opening = button(w, actionName[role])
+        if ((await opening.count()) && (await opening.isEnabled())) {
           w.setDefaultTimeout(7500)
           await w.evaluate(() => document.fonts.ready)
+          await checkWelcome(w, role)
+          if (process.env.STUDIO_LINK_TEST_SCREENSHOTS === '1') {
+            await w.waitForFunction(
+              () => document.querySelector('.welcome').getAnimations({ subtree: true }).length === 0,
+            )
+            await w.screenshot({ path: resolve('work', role + '-home.png') })
+          }
           return w
         }
       }
@@ -72,10 +95,61 @@ if (!process.send) {
     }
     throw Error('Aucune fenêtre principale')
   }
-  const click = (w, name) => w.getByRole('button', { name, exact: true }).click()
+  async function denied(w, actions) {
+    // Utiliser directement le preload pour exercer l’IPC, même si les boutons sont absents.
+    for (const action of actions) {
+      const result = await w.evaluate((a) => window.studio.act(a), action)
+      assert.equal(result.ok, false, 'Action acceptée par erreur : ' + action.type)
+      assert.equal(result.error, 'Action indisponible dans cette édition.', action.type)
+    }
+  }
   try {
-    const prof = await main('prof')
-    const pupil = await main('pupil')
+    const prof = await main('teacher')
+    const pupil = await main('student')
+    const profiles = await Promise.all(
+      apps.map((instance) =>
+        instance.evaluate(({ app }) => [app.getPath('userData'), app.getPath('sessionData')]),
+      ),
+    )
+    for (const paths of profiles) {
+      for (const path of paths) assert.ok(path.startsWith(tmp + '/'))
+    }
+    assert.notEqual(profiles[0][0], profiles[1][0])
+    assert.notEqual(profiles[0][1], profiles[1][1])
+    await prof.evaluate(() => localStorage.setItem('test-isolation', 'teacher'))
+    assert.equal(await pupil.evaluate(() => localStorage.getItem('test-isolation')), null)
+    await apps[0].evaluate(({ dialog }) => {
+      globalThis.teacherDialogs = 0
+      dialog.showOpenDialog = async () => {
+        globalThis.teacherDialogs++
+        return { canceled: true, filePaths: [] }
+      }
+    })
+    await denied(prof, [
+      { type: 'join', ip: '127.0.0.1', name: 'Test', code: 'A'.repeat(16) },
+      { type: 'install' },
+      { type: 'forget' },
+      { type: 'agent', enabled: false },
+      { type: 'screens' },
+      { type: 'share', id: 'test' },
+      { type: 'screenReady' },
+      { type: 'screenOff' },
+      { type: 'live', enabled: true },
+      { type: 'write', enabled: true },
+      { type: 'help', enabled: true },
+      { type: 'stop' },
+    ])
+    assert.equal(await apps[0].evaluate(() => globalThis.teacherDialogs), 0)
+    await denied(pupil, [
+      { type: 'host', ip: '127.0.0.1', room: 'Test' },
+      { type: 'rotate' },
+      { type: 'decide', id: 'test', accept: true },
+      { type: 'focus', id: 'test' },
+      { type: 'remove', id: 'test' },
+      { type: 'seen', id: 'test' },
+      { type: 'volume', id: 'test', track: '0'.repeat(16), value: 0.1 },
+    ])
+    console.log('Éditions, profils et stockage séparés. Refus des actions IPC de l’autre rôle.')
     const target = join(tmp, 'Remote Scripts')
     mkdirSync(target)
     // Le sélecteur ne peut viser que le dossier temporaire du test. La première
@@ -86,6 +160,7 @@ if (!process.send) {
       dialog.showMessageBox = async () => ({ response: count++ === 0 ? 0 : 1, checkboxChecked: false })
     }, target)
     await click(pupil, 'Réglages')
+    await pupil.getByRole('dialog').getByText('Pont Ableton Live').waitFor()
     await click(pupil, 'Installer le pont')
     await pupil.getByText('Clé configurée').waitFor()
     await click(pupil, 'Fermer')
@@ -122,14 +197,17 @@ if (!process.send) {
       }),
     ])
     console.log('Electron · Installation locale, serveur Python, hôte Live factice.')
-    await prof.locator('.role').first().click()
+    await click(prof, actionName.teacher)
     await click(prof, 'Ouvrir la salle')
     const [ip, code] = await Promise.all([0, 1].map((i) => prof.locator('.ticket code').nth(i).innerText()))
-    await pupil.locator('.role.violet').click()
+    await click(pupil, actionName.student)
     await pupil.getByLabel('Adresse du professeur').fill(ip)
     await pupil.getByLabel('Code de séance').fill(code)
     await click(pupil, 'Demander l’accès')
     await click(prof, 'Admettre')
+    await pupil.getByText('Aucun partage actif').waitFor()
+    await denied(prof, [{ type: 'help', enabled: true }])
+    await denied(pupil, [{ type: 'rotate' }])
     await click(pupil, 'Demander de l’aide')
     await prof.locator('.station.raised').click()
     await click(prof, 'Accuser réception')
@@ -157,6 +235,7 @@ if (!process.send) {
     await prof.waitForFunction(() => document.querySelector('input[type="range"]')?.value === '0.4')
     const bar = apps[1].windows().find((w) => w !== pupil)
     await bar.getByText('Écran · Live · Volumes').waitFor()
+    assert.equal(await bar.evaluate(() => window.studio.role), 'student')
     await click(bar, 'Arrêter')
     await prof.getByText('Écran non partagé').waitFor()
     await prof.getByText('Session non partagée').waitFor()
@@ -185,7 +264,7 @@ if (!process.send) {
     await prof.locator('img.frame[src]').waitFor()
     await apps[1].evaluate(({ powerMonitor }) => powerMonitor.emit('lock-screen'))
     await prof.getByText('La salle est ouverte').waitFor()
-    await pupil.getByText('Bienvenue dans Studio Link').waitFor()
+    await checkWelcome(pupil, 'student')
     assert.deepEqual(errors, [])
     console.log('Événement de verrouillage simulé. Séance fermée sans reprise.')
   } finally {

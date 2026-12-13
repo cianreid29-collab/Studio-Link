@@ -1,7 +1,9 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 const modules = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages
 let notices =
-  'Studio Link 0.1.0 — Composants redistribués\n\nLes licences de Chromium et d’Electron accompagnent leur distribution.\n'
+  'Studio Link ' +
+  modules[''].version +
+  ' — Composants redistribués\n\nLes licences de Chromium et d’Electron accompagnent leur distribution.\n'
 for (const [dir, mod] of Object.entries(modules)) {
   if (
     !dir ||

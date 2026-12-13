@@ -1,114 +1,203 @@
 import { strict as assert } from 'node:assert'
-import { readFileSync as read, readdirSync, mkdtempSync, rmSync, lstatSync } from 'node:fs'
-import { resolve, join } from 'node:path'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { readFileSync as read, readdirSync, mkdtempSync, rmSync, lstatSync, existsSync } from 'node:fs'
 import { createRequire, registerHooks } from 'node:module'
+import { join, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { extractFile, listPackage, getRawHeader, extractAll } from '@electron/asar'
 import plist from 'plist'
+
 const { Data, NtExecutable, NtExecutableResource, Resource } = await import(
   createRequire(import.meta.resolve('@electron/packager')).resolve('resedit')
 )
 assert.equal(process.platform, 'linux', 'Contrôle après construction croisée sur Linux.')
-const win = 'release/Studio Link-win32-x64'
-const mac = 'release/Studio Link-darwin-arm64/Studio Link.app/Contents'
 const pkg = JSON.parse(read('package.json'))
-const winAsar = win + '/resources/app.asar'
-const macAsar = mac + '/Resources/app.asar'
 const hex = (data) => createHash('sha256').update(data).digest('hex')
-const pePath = win + '/Studio Link.exe'
-const appPath = mac + '/MacOS/Studio Link'
-const file = (...args) => execFileSync('file', args, { encoding: 'utf8' }).trim()
-assert.match(file(pePath), /PE32\+.*x86-64/)
-assert.match(file(appPath), /Mach-O 64-bit arm64/)
-assert(lstatSync(appPath).mode & 0o111)
-const digest = hex(getRawHeader(winAsar).headerString)
-assert.equal(hex(read(winAsar)), hex(read(macAsar)))
-const files = listPackage(winAsar)
-const dist = readdirSync('dist', { recursive: true, withFileTypes: true }).filter(
-  (x) => x.isFile() && !x.name.startsWith('.') && !x.name.startsWith('secret.'),
-)
-for (const item of dist) {
-  const name = join(item.parentPath, item.name)
-  assert(extractFile(winAsar, name).equals(read(name)), name + ' hors ASAR ou corrompu')
-}
+const file = (path) => execFileSync('file', [path], { encoding: 'utf8' }).trim()
+const dist = readdirSync('dist', { recursive: true, withFileTypes: true })
+  .filter((x) => x.isFile() && !x.name.startsWith('.') && !x.name.startsWith('secret.'))
+  .map((x) => join(x.parentPath, x.name))
 const rejected =
-  /(?:^|\/)(?:\.|work\/|release\/|.*\.key$|.*\.py[co]?$|.*\.pem$|.*\.log$|secret\.|tests?\/|examples?\/|node_modules\/(?:electric|electron|@electron|vite|react|typescript|tsx)\/)/
-assert.deepEqual(
-  files.filter((f) => rejected.test(f)),
-  [],
-)
-for (const resources of [win + '/resources', mac + '/Resources']) {
-  assert.deepEqual(readdirSync(resources + '/StudioLink').sort(), ['__init__.py', 'server.py'])
-  assert.deepEqual(readdirSync(resources + '/brand').sort(), ['studio-link.icns', 'studio-link.ico'])
-  for (const f of ['__init__.py', 'server.py'])
-    assert(read('bridge/StudioLink/' + f).equals(read(resources + '/StudioLink/' + f)))
-  assert(read('dist/NOTICES.txt').equals(read(resources + '/NOTICES.txt')))
+  /(?:^|\/)(?:\.|work\/|release\/|.*\.key$|.*\.py[co]?$|.*\.pem$|.*\.log$|secret\.|tests?\/|examples?\/|node_modules\/(?:electron|@electron|vite|react|typescript|tsx)\/)/i
+
+for (const args of [
+  ['darwin', 'student'],
+  ['win32'],
+  ['linux', 'teacher'],
+  ['win32', 'teacher', 'student'],
+]) {
+  const result = spawnSync(process.execPath, ['scripts/pack.mjs', ...args], { encoding: 'utf8' })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /Cible non prise en charge/)
 }
-const info = plist.parse(read(mac + '/Info.plist', 'utf8'))
-assert.equal(info.CFBundleIdentifier, 'org.studiolink.classroom')
-assert.equal(info.CFBundleShortVersionString, pkg.version)
-assert.equal(info.ElectronAsarIntegrity['Resources/app.asar'].hash, digest)
-assert(info.NSLocalNetworkUsageDescription && info.NSScreenCaptureUsageDescription)
-assert(
-  !info.NSMicrophoneUsageDescription &&
-    !info.NSCameraUsageDescription &&
-    !info.NSAudioCaptureUsageDescription,
-)
-assert(read(mac + '/Resources/' + info.CFBundleIconFile).equals(read('assets/brand/studio-link.icns')))
-const { entries } = NtExecutableResource.from(NtExecutable.from(read(pePath)))
-const [{ value }] = JSON.parse(Buffer.from(entries.find((e) => e.type === 'INTEGRITY').bin))
-assert.equal(value, digest)
-const [ver] = Resource.VersionInfo.fromEntries(entries)
-const meta = ver.getStringValues(ver.getAllLanguagesForStringValues()[0])
-assert.equal(meta.ProductVersion, pkg.version)
-assert.equal(meta.ProductName, pkg.productName)
-const [group] = Resource.IconGroupEntry.fromEntries(entries)
-const actual = group.getIconItemsFromEntries(entries).map((icon) => hex(Buffer.from(icon.bin)))
-const expected = Data.IconFile.from(read('assets/brand/studio-link.ico')).icons.map((icon) =>
-  hex(Buffer.from(icon.data.bin)),
-)
-assert.deepEqual(actual, expected)
-console.log(
-  'Mach-O arm64, PE x64, SHA-256 ASAR, ' +
-    dist.length +
-    ' fichiers dist, pont, notices, confidentialité et icônes (' +
-    expected.length +
-    ' images ICO et ICNS) conformes.',
-)
-for (const target of ['win32-x64', 'darwin-arm64']) {
-  const zip = 'Studio-Link-' + pkg.version + '-' + target + '.zip'
-  const cmd = (x, args) => execFileSync(x, args, { cwd: 'release', encoding: 'utf8' }).trim()
-  console.log(cmd('sha256sum', ['--check', zip + '.sha256']))
-  console.log(cmd('unzip', ['-tq', zip]))
-  const list = cmd('unzip', ['-Z1', zip]).split('\n')
-  assert.deepEqual(
-    list.filter(
-      (f) =>
-        rejected.test(f) && !f.endsWith('/StudioLink/server.py') && !f.endsWith('/StudioLink/__init__.py'),
-    ),
-    [],
+
+function checkWindows(path, name, digest) {
+  assert.match(file(path), /PE32\+.*x86-64/)
+  const { entries } = NtExecutableResource.from(NtExecutable.from(read(path)))
+  const [{ value }] = JSON.parse(Buffer.from(entries.find((e) => e.type === 'INTEGRITY').bin))
+  assert.equal(value, digest)
+  const [ver] = Resource.VersionInfo.fromEntries(entries)
+  const meta = ver.getStringValues(ver.getAllLanguagesForStringValues()[0])
+  assert.equal(meta.ProductVersion, pkg.version)
+  assert.equal(meta.ProductName, name)
+  assert.equal(meta.FileDescription, name)
+  assert.equal(meta.InternalName, name)
+  assert.equal(meta.OriginalFilename, name + '.exe')
+  const [group] = Resource.IconGroupEntry.fromEntries(entries)
+  const actual = group.getIconItemsFromEntries(entries).map((icon) => hex(Buffer.from(icon.bin)))
+  const expected = Data.IconFile.from(read('assets/brand/studio-link.ico')).icons.map((icon) =>
+    hex(Buffer.from(icon.data.bin)),
   )
-  assert(list.some((n) => n.endsWith('LICENSES.chromium.html')))
-  assert(list.some((n) => n.endsWith('/app.asar')))
+  assert.deepEqual(actual, expected)
 }
-const dest = mkdtempSync(resolve('work/check-asar-'))
-try {
-  extractAll(winAsar, dest)
-  registerHooks({
+
+function checkMac(contents, name, digest) {
+  const path = join(contents, 'MacOS', name)
+  assert.match(file(path), /Mach-O 64-bit arm64/)
+  assert(lstatSync(path).mode & 0o111)
+  const info = plist.parse(read(join(contents, 'Info.plist'), 'utf8'))
+  assert.equal(info.CFBundleIdentifier, 'org.studiolink.classroom.teacher')
+  assert.equal(info.CFBundleShortVersionString, pkg.version)
+  assert.equal(info.CFBundleExecutable, name)
+  assert.equal(info.CFBundleDisplayName, name)
+  assert.equal(info.ElectronAsarIntegrity['Resources/app.asar'].hash, digest)
+  assert(info.NSLocalNetworkUsageDescription)
+  assert.deepEqual(
+    Object.keys(info).filter((key) => key.endsWith('UsageDescription')),
+    ['NSLocalNetworkUsageDescription'],
+  )
+  assert(
+    read(join(contents, 'Resources', info.CFBundleIconFile)).equals(read('assets/brand/studio-link.icns')),
+  )
+}
+
+function checkZip(zip, base, executable, resources, student) {
+  const options = { cwd: 'release', encoding: 'utf8' }
+  console.log(execFileSync('sha256sum', ['--check', zip + '.sha256'], options).trim())
+  // zipfile décode chaque entrée selon son drapeau UTF-8. Le contrôle porte
+  // aussi sur le nom accentué de l’exécutable après transfert depuis Linux.
+  const list = JSON.parse(
+    execFileSync(
+      'python3',
+      [
+        '-c',
+        `
+import json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    bad = archive.testzip()
+    if bad is not None:
+        raise ValueError("CRC incorrect : " + bad)
+    for entry in archive.infolist():
+        if not entry.filename.isascii() and not entry.flag_bits & 0x800:
+            raise ValueError("Nom sans drapeau UTF-8 : " + entry.filename)
+    print(json.dumps(archive.namelist()))
+`,
+        zip,
+      ],
+      options,
+    ),
+  )
+  assert(list.every((name) => name.startsWith(base + '/') && name === name.normalize('NFC')))
+  assert(list.includes(executable))
+  for (const name of ['LICENSE', 'LICENSES.chromium.html']) assert(list.includes(join(base, name)))
+  for (const name of ['app.asar', 'NOTICES.txt']) assert(list.includes(join(resources, name)))
+  const scripts = student
+    ? ['__init__.py', 'server.py'].map((name) => join(resources, 'StudioLink', name))
+    : []
+  assert.deepEqual(list.filter((path) => rejected.test(path)).sort(), scripts)
+  assert(!list.some((path) => path.includes('/StudioLink/')) || student)
+}
+
+async function checkModules(asar, role) {
+  const dest = mkdtempSync(resolve('work/check-asar-'))
+  const prefix = pathToFileURL(dest + sep).href
+  const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
       const result = nextResolve(specifier, context)
-      if (!result.url.startsWith('node:') && !result.url.startsWith('file://' + dest + '/'))
-        throw new Error('module outside fixture: ' + result.url)
+      if (!result.url.startsWith('node:') && !result.url.startsWith(prefix))
+        throw new Error('Dépendance extérieure au paquet : ' + result.url)
       return result
     },
   })
-  await import(resolve(dest, 'dist/electron/session.js'))
-  const { generate } = await import(resolve(dest, 'node_modules/selfsigned/index.js'))
-  assert((await generate([{ name: 'commonName', value: 'localhost' }], { keySize: 2048 })).cert)
-  const { z } = await import(resolve(dest, 'node_modules/zod/index.js'))
-  assert.equal(z.string().parse('ok'), 'ok')
-  console.log('Imports Session, selfsigned et zod isolés, certificat en mémoire OK.')
-} finally {
-  rmSync(dest, { recursive: true, force: true })
+  try {
+    extractAll(asar, dest)
+    const { resolveRole, canAct } = await import(resolve(dest, 'dist/electron/edition.js'))
+    const manifest = JSON.parse(read(join(dest, 'package.json')))
+    const other = role === 'teacher' ? 'student' : 'teacher'
+    const selected = resolveRole(true, manifest.studioRole, ['--role=' + other])
+    assert.equal(selected, role)
+    for (const action of ['install', 'agent', 'screens', 'share']) {
+      assert.equal(canAct(selected, action), role === 'student')
+    }
+    assert.equal(canAct(selected, 'host'), role === 'teacher')
+    await import(resolve(dest, 'dist/electron/session.js'))
+    const { generate } = await import(resolve(dest, 'node_modules/selfsigned/index.js'))
+    assert((await generate([{ name: 'commonName', value: 'localhost' }], { keySize: 2048 })).cert)
+    const { z } = await import(resolve(dest, 'node_modules/zod/index.js'))
+    assert.equal(z.string().parse('ok'), 'ok')
+  } finally {
+    hooks.deregister()
+    rmSync(dest, { recursive: true, force: true })
+  }
 }
+
+const builds = [
+  ['teacher', 'darwin-arm64', 'Studio Link Professeur'],
+  ['teacher', 'win32-x64', 'Studio Link Professeur'],
+  ['student', 'win32-x64', 'Studio Link Élève'],
+]
+const hashes = new Map()
+for (const [role, target, name] of builds) {
+  const student = role === 'student'
+  const mac = target === 'darwin-arm64'
+  const base = name + '-' + target
+  const contents = mac ? join(base, name + '.app', 'Contents') : base
+  const executable = mac ? join(contents, 'MacOS', name) : join(base, name + '.exe')
+  const resourcePath = join(contents, mac ? 'Resources' : 'resources')
+  const resources = join('release', resourcePath)
+  const asar = join(resources, 'app.asar')
+  const manifest = JSON.parse(extractFile(asar, 'package.json'))
+  assert.equal(manifest.studioRole, role)
+  assert.equal(manifest.name, 'studio-link-' + role)
+  assert.equal(manifest.productName, name)
+  assert.equal(manifest.appId, 'org.studiolink.classroom.' + role)
+  assert.equal(manifest.version, pkg.version)
+  assert.equal(manifest.main, pkg.main)
+  assert(!manifest.scripts && !manifest.devDependencies)
+  assert.deepEqual(
+    listPackage(asar).filter((f) => rejected.test(f)),
+    [],
+  )
+  for (const path of dist) {
+    assert(extractFile(asar, path).equals(read(path)), path + ' hors ASAR ou corrompu')
+  }
+
+  const bridge = join(resources, 'StudioLink')
+  if (student) {
+    const scripts = ['__init__.py', 'server.py']
+    assert.deepEqual(readdirSync(bridge).sort(), scripts)
+    for (const script of scripts)
+      assert(read(join('bridge/StudioLink', script)).equals(read(join(bridge, script))))
+  } else assert(!existsSync(bridge))
+  assert.deepEqual(readdirSync(join(resources, 'brand')).sort(), ['studio-link.icns', 'studio-link.ico'])
+  assert(read('dist/NOTICES.txt').equals(read(join(resources, 'NOTICES.txt'))))
+
+  const digest = hex(getRawHeader(asar).headerString)
+  if (mac) checkMac(join('release', contents), name, digest)
+  else checkWindows(join('release', executable), name, digest)
+  checkZip(`Studio-Link-${pkg.version}-${role}-${target}.zip`, base, executable, resourcePath, student)
+  const hash = hex(read(asar))
+  if (hashes.has(role)) assert.equal(hash, hashes.get(role))
+  else {
+    await checkModules(asar, role)
+    hashes.set(role, hash)
+  }
+  console.log(
+    executable +
+      ' · manifeste, exécutable, ASAR, ' +
+      dist.length +
+      ' fichiers compilés, ressources et ZIP conformes.',
+  )
+}
+assert.notEqual(hashes.get('teacher'), hashes.get('student'))

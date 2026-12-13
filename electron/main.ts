@@ -13,10 +13,11 @@ import {
   Tray,
   type DesktopCapturerSource,
 } from 'electron'
-import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { actionSchema, emptyState, type State, type Response } from '../shared/model.js'
+import { canAct, resolveRole } from './edition.js'
 import { Session } from './session.js'
 import { installBridge } from './bridge.js'
 
@@ -24,16 +25,28 @@ app.commandLine.appendSwitch('disable-background-networking')
 app.commandLine.appendSwitch('disable-component-update')
 app.commandLine.appendSwitch('disable-domain-reliability')
 const root = app.getAppPath()
+const metadata = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+const role = resolveRole(app.isPackaged, metadata.studioRole, process.argv)
+const student = role === 'student'
+const product = student ? 'Studio Link Élève' : 'Studio Link Professeur'
+app.setName(product)
+if (process.platform === 'win32') app.setAppUserModelId('org.studiolink.classroom.' + role)
+// Le verrou d'instance, Chromium et le coffre de clés sont propres à chaque édition.
+const base = app.commandLine.getSwitchValue('user-data-dir') || app.getPath('appData')
+const profile = resolve(base, 'studio-link-' + role)
+mkdirSync(profile, { recursive: true, mode: 0o700 })
+app.setPath('userData', profile)
+app.setPath('sessionData', profile)
 const ui = join(root, 'dist', 'ui', 'index.html')
 const secretFile = join(app.getPath('userData'), 'live-key.bin')
 const isWin = process.platform === 'win32'
 const isMac = process.platform === 'darwin'
-const canAgent = app.isPackaged && (isWin || isMac)
+const canAgent = student && app.isPackaged && (isWin || isMac)
 const loginArgs = isWin ? ['--studio-agent'] : []
 const loginEnabled = () => canAgent && app.getLoginItemSettings({ args: loginArgs }).openAtLogin
 const asset = (file: string) => join(root, 'dist', 'brand', file + '.png')
 let win: BrowserWindow
-let bar: BrowserWindow
+let bar: BrowserWindow | undefined
 let tray: Tray
 let closing = false
 let key = ''
@@ -47,8 +60,8 @@ let revocation = 0
 const runtime = new Session(render, (frame) => {
   if (alive(win)) win.webContents.send('image', frame)
 })
-function alive(w: BrowserWindow | undefined) {
-  return w && !w.isDestroyed() && !w.webContents.isDestroyed() && !w.webContents.isCrashed()
+function alive(w: BrowserWindow | undefined): w is BrowserWindow {
+  return !!w && !w.isDestroyed() && !w.webContents.isDestroyed() && !w.webContents.isCrashed()
 }
 function show() {
   if (!alive(win)) return
@@ -86,19 +99,19 @@ function displayTray(s: State) {
   trayStatus = status
   const img = nativeImage.createFromPath(asset('tray-' + icon)).resize({ height: isMac ? 19 : 22 })
   tray.setImage(img)
-  tray.setToolTip('Studio Link · ' + status)
+  tray.setToolTip(product + ' · ' + status)
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: status, enabled: false },
-      { label: 'Afficher Studio Link', click: show },
-      { label: 'Arrêter les partages Studio Link', enabled: active, click: stop },
+      { label: 'Afficher ' + product, click: show },
+      ...(student ? [{ label: 'Arrêter les partages Studio Link', enabled: active, click: stop }] : []),
       {
         label: 'Quitter la séance',
         enabled: s.phase !== 'idle',
         click: () => leave('Séance quittée. Coupez aussi Link Audio dans Live.'),
       },
       { type: 'separator' },
-      { label: 'Quitter Studio Link', click: () => app.quit() },
+      { label: 'Quitter ' + product, click: () => app.quit() },
     ]),
   )
 }
@@ -107,7 +120,12 @@ function render(s: State) {
     choices = []
     permit = undefined
   }
-  if (alive(win)) win.webContents.send('state', s)
+  if (alive(win)) {
+    // Une séance avec capture doit rester active même si l’élève réduit sa fenêtre.
+    if (student && win.webContents.getBackgroundThrottling() === s.screen)
+      win.webContents.setBackgroundThrottling(!s.screen)
+    win.webContents.send('state', s)
+  }
   displayTray(s)
   if (!alive(bar)) return
   const active = s.screen || s.live
@@ -152,8 +170,9 @@ function protect(w: BrowserWindow, indicator = false) {
 function createWindow(indicator: boolean) {
   const area = screen.getPrimaryDisplay().workArea
   const w = new BrowserWindow({
-    title: 'Studio Link',
+    title: product,
     show: false,
+    paintWhenInitiallyHidden: false,
     backgroundColor: '#0B0F14',
     icon: isWin
       ? join(app.isPackaged ? process.resourcesPath : join(root, 'assets'), 'brand', 'studio-link.ico')
@@ -174,14 +193,14 @@ function createWindow(indicator: boolean) {
       : { width: 1370, height: 890, minWidth: 920, minHeight: 625, autoHideMenuBar: true }),
     webPreferences: {
       preload: join(root, 'dist', 'electron', 'preload.cjs'),
-      additionalArguments: indicator ? ['--studio-indicator'] : [],
+      additionalArguments: ['--studio-edition=' + role, ...(indicator ? ['--studio-indicator'] : [])],
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
       webSecurity: true,
       webviewTag: false,
       devTools: false,
-      backgroundThrottling: false,
+      backgroundThrottling: true,
       spellcheck: false,
     },
   })
@@ -189,6 +208,7 @@ function createWindow(indicator: boolean) {
     w.setAlwaysOnTop(true, 'screen-saver')
     if (isMac) w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   }
+  w.on('page-title-updated', (event) => event.preventDefault())
   protect(w, indicator)
   return w
 }
@@ -231,6 +251,7 @@ async function install() {
 }
 function validCapture() {
   return (
+    student &&
     !!permit &&
     permit.epoch === runtime.epoch &&
     permit.expires > Date.now() &&
@@ -271,6 +292,7 @@ function wire() {
   }
   ipcMain.on('capture', (e, bytes) => {
     if (
+      !student ||
       !trusted(e, win) ||
       !runtime.state.screen ||
       !(bytes instanceof Uint8Array) ||
@@ -285,13 +307,14 @@ function wire() {
       const parsed = actionSchema.safeParse(raw)
       if (!parsed.success) throw new Error('Action non reconnue.')
       const a = parsed.data
-      if (trusted(e, bar)) {
+      if (bar && trusted(e, bar)) {
         if (a.type === 'stop') stop()
         else if (a.type === 'refresh') render(runtime.state)
         else throw new Error('Action non autorisée.')
         return { ok: true }
       }
       if (!trusted(e, win)) return { ok: false, error: 'Origine non autorisée.' }
+      if (!canAct(role, a.type)) throw new Error('Action indisponible dans cette édition.')
       const epoch = runtime.epoch,
         revision = revocation
       const expired = () => epoch !== runtime.epoch || revision !== revocation
@@ -404,7 +427,7 @@ function wire() {
 }
 
 async function start() {
-  if (existsSync(secretFile) && safeStorage.isEncryptionAvailable()) {
+  if (student && existsSync(secretFile) && safeStorage.isEncryptionAvailable()) {
     try {
       const saved = safeStorage.decryptString(readFileSync(secretFile))
       if (/^[0-9a-f]{64}$/.test(saved)) key = saved
@@ -413,7 +436,7 @@ async function start() {
     }
   }
   win = createWindow(false)
-  bar = createWindow(true)
+  if (student) bar = createWindow(true)
   if (!isMac) Menu.setApplicationMenu(null)
   else
     Menu.setApplicationMenu(
@@ -426,15 +449,17 @@ async function start() {
   runtime.configure(key, gear, canAgent)
   powerMonitor.on('lock-screen', () => leave('Séance fermée au verrouillage.'))
   powerMonitor.on('suspend', () => leave('Séance fermée avant la mise en veille.'))
-  screen.on('display-removed', stop)
-  screen.on('display-added', stop)
-  setInterval(() => {
-    if (runtime.state.screen && performance.now() - lastFrame > 7500) {
-      stop()
-      runtime.notice('Flux interrompu. Les partages Studio Link sont arrêtés.')
-    }
-  }, 1000).unref()
-  await Promise.all([bar.loadFile(ui), win.loadFile(ui)])
+  if (student) {
+    screen.on('display-removed', stop)
+    screen.on('display-added', stop)
+    setInterval(() => {
+      if (runtime.state.screen && performance.now() - lastFrame > 7500) {
+        stop()
+        runtime.notice('Flux interrompu. Les partages Studio Link sont arrêtés.')
+      }
+    }, 1000).unref()
+  }
+  await Promise.all([bar?.loadFile(ui), win.loadFile(ui)])
   const hidden =
     gear && (isWin ? process.argv.includes('--studio-agent') : app.getLoginItemSettings().wasOpenedAtLogin)
   if (!hidden) show()
