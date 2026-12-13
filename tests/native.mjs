@@ -208,13 +208,18 @@ if (!process.send) {
     await pupil.getByText('Aucun partage actif').waitFor()
     await denied(prof, [{ type: 'help', enabled: true }])
     await denied(pupil, [{ type: 'rotate' }])
-    await click(pupil, 'Demander de l’aide')
+    const bar = apps[1].windows().find((w) => w !== pupil)
+    await click(bar, 'Options pour Studio Link')
+    await click(bar, 'Demander de l’aide')
     await prof.locator('.station.raised').click()
     await click(prof, 'Accuser réception')
     await pupil.getByText('Le professeur a vu votre demande').waitFor()
     assert.equal((await pupil.evaluate(() => window.studio.act({ type: 'screenReady' }))).ok, false)
     console.log('Appairage, aide et refus de capture sans autorisation.')
-    await click(pupil, 'Choisir un écran')
+    await click(prof, 'Demander le contrôle')
+    await click(bar, 'Refuser la demande de contrôle')
+    await prof.getByText('Demande refusée').waitFor()
+    await click(bar, 'Partager mon écran…')
     await click(pupil, 'Partager cet écran')
     await prof.waitForFunction(() => document.querySelector('.frame')?.naturalWidth === 1600, null, {
       timeout: 8500,
@@ -233,7 +238,6 @@ if (!process.send) {
     await slider.press('PageDown')
     await prof.getByText('Volume confirmé · Basse').waitFor()
     await prof.waitForFunction(() => document.querySelector('input[type="range"]')?.value === '0.4')
-    const bar = apps[1].windows().find((w) => w !== pupil)
     await bar.getByText('Écran · Live · Volumes').waitFor()
     assert.equal(await bar.evaluate(() => window.studio.role), 'student')
     const bounds = await apps[1].evaluate(({ BrowserWindow, screen }) => {

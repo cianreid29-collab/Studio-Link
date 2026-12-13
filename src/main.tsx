@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Monitor, ShieldCheck, Square, X } from 'lucide-react'
+import { ChevronUp, MousePointer2, Hand, Monitor, ShieldCheck, Square, X } from 'lucide-react'
 import { emptyState, type Action, type State, type DisplayOption, type Response } from '../shared/model'
 import { Welcome } from './Welcome'
 import { Student } from './Student'
@@ -37,24 +37,96 @@ function Indicator() {
     void native!.act({ type: 'refresh' })
     return off
   }, [])
+  const active = s.screen || s.live
+  const asked = s.assistance === 'requested'
+  const [error, setError] = useState('')
+  async function send(a: Action) {
+    setError('')
+    const result = await native!.act(a)
+    if (!result.ok) setError(result.error)
+  }
   return (
-    <div className="indicator">
-      <AppIcon />
-      <strong>
-        {s.writeUntil
-          ? s.screen
-            ? 'Écran · Live · Volumes'
-            : 'Live · Volumes autorisés'
-          : s.screen && s.live
-            ? 'Écran et Live partagés'
-            : s.screen
-              ? 'Écran partagé'
-              : 'Live partagé'}
-      </strong>
-      <button className="btn danger" onClick={() => native!.act({ type: 'stop' })}>
-        <Square />
-        Arrêter
-      </button>
+    <div
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') void send({ type: 'expand', enabled: false })
+      }}
+    >
+      {s.expanded && (
+        <div className="quick-options">
+          <button className="btn" onClick={() => send({ type: s.screen ? 'screenOff' : 'picker' })}>
+            <Monitor />
+            {s.screen ? 'Arrêter le partage d’écran' : 'Partager mon écran…'}
+          </button>
+          <button className="btn" onClick={() => send({ type: 'help', enabled: s.help === 'none' })}>
+            <Hand />
+            {s.help === 'none'
+              ? 'Demander de l’aide'
+              : s.help === 'asked'
+                ? 'Aide demandée · Annuler'
+                : 'Demande vue · Retirer'}
+          </button>
+          <button className="btn" onClick={() => send({ type: 'support' })}>
+            <MousePointer2 />
+            Donner le contrôle à M. Reid…
+          </button>
+          <div role="status">
+            {error ||
+              (asked ? (
+                <button className="btn danger" onClick={() => send({ type: 'decline' })}>
+                  Refuser la demande de contrôle
+                </button>
+              ) : (
+                'Contrôle à confirmer et arrêter dans RustDesk.'
+              ))}
+          </div>
+        </div>
+      )}
+      <div className="indicator">
+        <AppIcon />
+        <button
+          className="quick-toggle"
+          aria-label="Options pour Studio Link"
+          aria-expanded={!!s.expanded}
+          onClick={() => send({ type: 'expand', enabled: !s.expanded })}
+        >
+          <strong aria-live="polite">
+            {s.writeUntil
+              ? s.screen
+                ? 'Écran · Live · Volumes'
+                : 'Live · Volumes autorisés'
+              : s.screen && s.live
+                ? 'Écran et Live partagés'
+                : s.screen
+                  ? 'Écran partagé'
+                  : s.live
+                    ? 'Live partagé'
+                    : asked
+                      ? 'Demande de contrôle'
+                      : s.help === 'asked'
+                        ? 'Aide demandée'
+                        : s.help === 'seen'
+                          ? 'Demande vue'
+                          : 'Options pour Studio Link'}
+            {asked && active && <small>Demande de contrôle</small>}
+          </strong>
+          <ChevronUp />
+        </button>
+        {active ? (
+          <button className="btn danger" onClick={() => send({ type: 'stop' })}>
+            <Square />
+            Arrêter
+          </button>
+        ) : (
+          <button
+            className="btn"
+            aria-label={s.help === 'none' ? 'Demander de l’aide' : 'Retirer la demande'}
+            onClick={() => send({ type: 'help', enabled: s.help === 'none' })}
+          >
+            <Hand />
+            {s.help === 'none' ? 'Aide' : 'Retirer'}
+          </button>
+        )}
+      </div>
     </div>
   )
 }
@@ -92,12 +164,21 @@ function App() {
       if (state.phase !== 'idle') setSim(null)
       setReal(state)
     })
+    const offPicker = native.onPicker?.(async () => {
+      const r = await native!.act({ type: 'screens' })
+      if (r.ok && r.displays && lastPhase.current === 'connected') {
+        setDisplays(r.displays)
+        setError('')
+        modal('screens')
+      } else if (!r.ok) notice(r.error)
+    })
     const images = native.frames(receiveFrame)
     const off = native.onRevoke?.(release)
     void native.act({ type: 'refresh' })
     window.addEventListener('pagehide', release)
     return () => {
       unbind()
+      offPicker?.()
       images()
       off?.()
       release()

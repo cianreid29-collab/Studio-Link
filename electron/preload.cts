@@ -16,6 +16,7 @@ const api: API = {
   subscribe: (listener) => listen<State>('state', listener),
   frames: (listener) => listen<Frame>('image', listener),
   send: (bytes) => ipcRenderer.send('capture', bytes),
+  onPicker: (listener) => listen('picker', listener),
   onRevoke: (listener) => listen('revoke', listener),
   indicator: process.argv.includes('--studio-indicator'),
 }

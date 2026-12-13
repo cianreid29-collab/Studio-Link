@@ -16,6 +16,7 @@ import {
   Minimize2,
   Monitor,
   MonitorOff,
+  MousePointer2,
   Play,
   Plus,
   Radio,
@@ -370,8 +371,27 @@ function Detail({ p }: { p: Station }) {
               'Illustration locale · Aucun poste réel'
             ) : (
               <>
-                <ShieldCheck />
-                Lecture seule · Sans prise de contrôle du clavier ou de la souris
+                <span role="status">
+                  {p.assistance === 'requested'
+                    ? 'En attente de l’élève'
+                    : p.assistance === 'declined'
+                      ? 'Demande refusée'
+                      : p.assistance === 'ready'
+                        ? 'RustDesk ouvert côté élève'
+                        : 'Écran en lecture seule'}
+                </span>
+                {!p.assistance && (
+                  <button className="btn" onClick={() => act({ type: 'requestSupport', id: p.id })}>
+                    <MousePointer2 />
+                    Demander le contrôle
+                  </button>
+                )}
+                {p.assistance === 'ready' && (
+                  <button className="btn primary" onClick={() => act({ type: 'support' })}>
+                    <MousePointer2 />
+                    Ouvrir RustDesk
+                  </button>
+                )}
               </>
             )}
           </footer>

@@ -33,10 +33,18 @@ const grant = z.string().regex(/^[0-9a-f]{32}$/)
 const id = z.string().min(1).max(96)
 const flag = z.boolean()
 const help = z.enum(['none', 'asked', 'seen'])
+const assistance = z.enum(['requested', 'declined', 'ready'])
 const volume = { track: trackId, value: unit }
 export const studentMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('pair') }),
-  z.strictObject({ type: z.literal('status'), screen: flag, live: flag, grant: grant.nullable(), help }),
+  z.strictObject({
+    type: z.literal('status'),
+    screen: flag,
+    live: flag,
+    grant: grant.nullable(),
+    help,
+    assistance: assistance.optional(),
+  }),
   z.strictObject({ type: z.literal('live'), data: liveSchema.nullable() }),
   z.strictObject({ type: z.literal('result'), request: grant, ok: flag }),
 ])
@@ -48,6 +56,7 @@ export const teacherMessage = z.discriminatedUnion('type', [
     ms: z.number().int().min(1).max(5_400_000),
   }),
   z.strictObject({ type: z.literal('seen') }),
+  z.strictObject({ type: z.literal('requestSupport') }),
   z.strictObject({ type: z.literal('focus'), enabled: flag }),
   z.strictObject({ type: z.literal('volume'), ...volume, grant, request: grant }),
 ])
@@ -55,6 +64,11 @@ export const teacherMessage = z.discriminatedUnion('type', [
 const action = <T extends string>(type: T) => z.strictObject({ type: z.literal(type) })
 export const actionSchema = z.discriminatedUnion('type', [
   action('refresh'),
+  action('support'),
+  action('decline'),
+  action('picker'),
+  z.strictObject({ type: z.literal('expand'), enabled: flag }),
+  z.strictObject({ type: z.literal('requestSupport'), id }),
   action('leave'),
   action('rotate'),
   action('stop'),
@@ -99,10 +113,13 @@ export interface Station extends Identity {
   screen: boolean
   live: boolean
   writable: boolean
+  assistance?: z.infer<typeof assistance>
   help: z.infer<typeof help>
   data: Live | null
 }
 export interface State {
+  assistance?: Station['assistance']
+  expanded?: boolean
   paired?: string[]
   available?: boolean
   automatic?: boolean
@@ -142,6 +159,7 @@ export interface API {
   subscribe: (listener: (state: State) => void) => () => void
   frames: (listener: (frame: Frame) => void) => () => void
   send: (bytes: Uint8Array) => void
+  onPicker?: (listener: () => void) => () => void
   onRevoke?: (listener: () => void) => () => void
   indicator: boolean
 }

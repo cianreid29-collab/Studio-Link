@@ -13,6 +13,7 @@ import {
   screen,
   session,
   Tray,
+  shell,
   type DesktopCapturerSource,
 } from 'electron'
 import { mkdirSync, readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs'
@@ -118,6 +119,13 @@ function displayTray(s: State) {
     ]),
   )
 }
+let expanded = false
+function positionBar() {
+  if (!alive(bar)) return
+  const area = screen.getPrimaryDisplay().workArea
+  const height = expanded ? 220 : 44
+  bar.setBounds({ x: area.x + area.width - 320, y: area.y + area.height - height - 12, width: 308, height })
+}
 function render(s: State) {
   if (s.phase !== 'connected') {
     choices = []
@@ -136,21 +144,27 @@ function render(s: State) {
   if (s.phase === 'idle') announced = false
   displayTray(s)
   if (!alive(bar)) return
-  const active = s.screen || s.live
-  if (active) {
+  if (s.phase === 'connected') {
     // No names, codes, images, or track data in the floating indicator.
     bar.webContents.send('state', {
       ...emptyState,
+      expanded,
+      phase: s.phase,
+      assistance: s.assistance,
+      help: s.help,
       screen: s.screen,
       live: s.live,
       writeUntil: s.writeUntil,
     })
     if (!bar.isVisible()) {
-      const area = screen.getPrimaryDisplay().workArea
-      bar.setPosition(area.x + area.width - 320, area.y + area.height - 56)
+      positionBar()
       bar.showInactive()
     }
-  } else if (bar.isVisible()) bar.hide()
+  } else if (bar.isVisible()) {
+    expanded = false
+    bar.webContents.send('state', emptyState)
+    bar.hide()
+  }
 }
 function protect(w: BrowserWindow, indicator = false) {
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -276,6 +290,48 @@ function validCapture() {
     !runtime.state.screen
   )
 }
+// Only a local click can open this installed application. No network arguments.
+let supportPending = false
+async function support() {
+  const s = runtime.state
+  const epoch = runtime.epoch
+  if (supportPending || (student ? s.phase !== 'connected' : !s.focus))
+    throw new Error('Choisissez un poste connecté.')
+  supportPending = true
+  try {
+    const path = isMac
+      ? '/Applications/RustDesk.app'
+      : isWin
+        ? 'C:\\Program Files\\RustDesk\\rustdesk.exe'
+        : ''
+    const installed = path && existsSync(path)
+    const detail = student
+      ? 'Vérifie avec M. Reid en personne. Les partages Studio Link vont s’arrêter. Dans RustDesk, accepte uniquement sa demande, sans communiquer de mot de passe. Coupe le contrôle dans RustDesk, même si la séance se termine.'
+      : 'Après accord de l’élève, saisis dans RustDesk l’adresse locale du poste (' +
+        s.stations.find((p) => p.id === s.focus)?.ip +
+        '). L’élève confirme dans RustDesk. Ferme la connexion dans RustDesk à la fin.'
+    const result = await dialog.showMessageBox(student ? bar! : win, {
+      type: 'question',
+      message: installed
+        ? 'Ouvrir RustDesk pour une assistance externe ?'
+        : 'RustDesk doit être installé par le collège',
+      detail: installed
+        ? detail + ' Utilisez uniquement la configuration réseau local approuvée par le collège.'
+        : 'Demandez au service informatique de préparer RustDesk en mode réseau local avec accord à chaque connexion. Aucun contrôle activé.',
+      buttons: installed ? ['Annuler', 'Ouvrir RustDesk'] : ['Fermer'],
+      cancelId: 0,
+      defaultId: 0,
+    })
+    if (!installed || result.response !== 1 || epoch !== runtime.epoch || s.focus !== runtime.state.focus)
+      return
+    if (student) stop()
+    const error = await shell.openPath(path)
+    if (error) throw new Error('Impossible d’ouvrir RustDesk.')
+    if (student && epoch === runtime.epoch) await runtime.act({ type: 'support' })
+  } finally {
+    supportPending = false
+  }
+}
 function wire() {
   const ses = session.defaultSession
   ses.setPermissionCheckHandler(
@@ -327,7 +383,25 @@ function wire() {
       if (bar && trusted(e, bar)) {
         if (a.type === 'stop') stop()
         else if (a.type === 'refresh') render(runtime.state)
-        else throw new Error('Action non autorisée.')
+        else {
+          ensureConnected()
+          if (a.type === 'expand') {
+            expanded = a.enabled
+            positionBar()
+            render(runtime.state)
+          } else if (a.type === 'help' || a.type === 'decline') await runtime.act(a)
+          else if (a.type === 'support') await support()
+          else if (a.type === 'screenOff') {
+            revoke()
+            await runtime.act(a)
+          } else if (a.type === 'picker' && !runtime.state.screen) {
+            expanded = false
+            positionBar()
+            render(runtime.state)
+            show()
+            win.webContents.send('picker')
+          } else throw new Error('Action non autorisée.')
+        }
         return { ok: true }
       }
       if (!trusted(e, win)) return { ok: false, error: 'Origine non autorisée.' }
@@ -336,6 +410,9 @@ function wire() {
         revision = revocation
       const expired = () => epoch !== runtime.epoch || revision !== revocation
       switch (a.type) {
+        case 'support':
+          await support()
+          break
         case 'quickInstall':
           await install(true)
           break
@@ -511,6 +588,7 @@ async function start() {
   })
   powerMonitor.on('suspend', () => leave('Séance fermée avant la mise en veille.'))
   if (student) {
+    screen.on('display-metrics-changed', positionBar)
     screen.on('display-removed', stop)
     screen.on('display-added', stop)
     setInterval(() => {

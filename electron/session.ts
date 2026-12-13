@@ -295,6 +295,7 @@ export class Session {
       next.live = m.live
       next.writable = !!m.grant
       next.help = m.help
+      next.assistance = m.assistance
       if (!m.live) next.data = null
     } else {
       if (!station.live) return peer.close()
@@ -335,8 +336,9 @@ export class Session {
     this.update({ phase: 'joining', automatic: !!secret, name, ip })
   }
   private status() {
-    const { screen, live, help, phase } = this.state
-    if (phase === 'connected') this.self?.send({ type: 'status', screen, live, help, grant: this.grant })
+    const { screen, live, help, phase, assistance } = this.state
+    if (phase === 'connected')
+      this.self?.send({ type: 'status', screen, live, help, assistance, grant: this.grant })
   }
   private fromTeacher(peer: Peer, raw: unknown) {
     const parsed = teacherMessage.safeParse(raw)
@@ -358,6 +360,11 @@ export class Session {
       }
       // Un pair distant ne peut jamais prolonger la séance locale.
       if (m.ms < this.state.expires - Date.now()) this.update({ expires: this.startClock(m.ms) })
+    } else if (m.type === 'requestSupport') {
+      if (!this.state.assistance) {
+        this.update({ assistance: 'requested' })
+        this.status()
+      }
     } else if (m.type === 'seen') {
       if (this.state.help === 'asked') {
         this.update({ help: 'seen' })
@@ -512,6 +519,9 @@ export class Session {
         if (a.id) this.peers.get(a.id)?.send({ type: 'focus', enabled: true })
         this.update({ focus: a.id })
         return
+      case 'requestSupport':
+        requireState(this.state.focus === a.id && this.peers.get(a.id)?.send({ type: 'requestSupport' }))
+        return
       case 'seen':
         requireState(this.peers.get(a.id)?.send({ type: 'seen' }))
         return
@@ -525,6 +535,13 @@ export class Session {
         break
       case 'screenOff':
         this.update({ screen: false })
+        break
+      case 'decline':
+        requireState(this.state.assistance === 'requested')
+        this.update({ assistance: 'declined' })
+        break
+      case 'support':
+        this.update({ assistance: 'ready' })
         break
       case 'help':
         this.update({ help: a.enabled ? 'asked' : 'none' })

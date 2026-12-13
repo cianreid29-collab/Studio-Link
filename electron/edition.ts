@@ -12,6 +12,11 @@ export function resolveRole(packaged: boolean, metadata: unknown, argv: string[]
 // La compilation impose de classer toute nouvelle action avant son ajout à l’IPC.
 const permissions: Record<Action['type'], Role | 'both'> = {
   refresh: 'both',
+  support: 'both',
+  decline: 'student',
+  picker: 'student',
+  expand: 'student',
+  requestSupport: 'teacher',
   leave: 'both',
   host: 'teacher',
   rotate: 'teacher',

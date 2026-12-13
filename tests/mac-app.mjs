@@ -20,6 +20,7 @@ try {
   await button('Créer une séance').click()
   await page.getByLabel('Nom de la salle').waitFor()
   await page.getByLabel('Accès des postes').selectOption('setup')
+  await page.getByLabel('Accès des postes').selectOption('manual')
   console.log('Accueil Professeur et formulaire de séance validés sur Mac ARM64.')
 } finally {
   await app.close()
