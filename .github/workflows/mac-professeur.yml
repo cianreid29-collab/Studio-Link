@@ -1,0 +1,47 @@
+name: Studio Link Professeur · Mac Apple Silicon
+on:
+  push:
+    branches: [dev]
+    paths:
+      - .github/workflows/mac-professeur.yml
+      - scripts/pack.mjs
+      - tests/mac-app.mjs
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          lfs: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Construire sur Mac Apple Silicon
+        run: |
+          test "$(uname -m)" = arm64
+          npm ci --ignore-scripts
+          npm run pack:teacher:mac
+      - name: Mettre l’application à la racine du ZIP et vérifier la copie extraite
+        run: |
+          app='Studio Link Professeur.app'
+          mkdir -p work/test-mac
+          ditto -c -k --keepParent "release/Studio Link Professeur-darwin-arm64/$app" release/Studio-Link-Professeur-Mac.zip
+          ditto -x -k release/Studio-Link-Professeur-Mac.zip work/test-mac
+          codesign --verify --deep --strict --verbose=2 "work/test-mac/$app"
+          shasum -a 256 release/Studio-Link-Professeur-Mac.zip
+      - name: Lancer la copie extraite et vérifier son accueil
+        run: node tests/mac-app.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success() || failure()
+        with:
+          name: Studio-Link-Professeur-Mac
+          path: release/Studio-Link-Professeur-Mac.zip
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
