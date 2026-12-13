@@ -1,5 +1,7 @@
 # Studio Link 0.1.1
 
+**[Télécharger les applications Professeur et Élève](Applications/)** · [Mac Apple Silicon](Applications/Professeur-Mac/) · [Windows Professeur](Applications/Professeur-Windows/) · [Windows Élève](Applications/Eleve-Windows/)
+
 Studio Link relie le professeur et les élèves d’une salle de MAO sur un réseau privé. L’élève peut demander de l’aide sans partager son écran. Il autorise séparément l’affichage de l’écran, la consultation de son Set Ableton Live et le réglage temporaire des volumes.
 
 **Deux applications distinctes.** Le rôle est fixé dès le lancement. Pour un premier essai, installer **Studio Link Professeur** sur le Mac et **Studio Link Élève** sur le PC. Les essais sur macOS, Windows et Ableton Live restent à effectuer. Consulter le [bilan de la version](docs/BILAN-0.1.1.md) et la [fiche d’essai](docs/ESSAI-DEUX-POSTES.md).
