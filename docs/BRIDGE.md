@@ -10,7 +10,13 @@ Si le pont est déjà installé, désactiver le démarrage automatique dans l’
 
 Ouvrir **Studio Link Élève → Réglages → Installer le pont** et sélectionner le même dossier **Remote Scripts**. Le nouveau profil `studio-link-student` n’importe aucune donnée de l’ancien profil. Si les deux scripts sont identiques aux fichiers fournis et que le dossier et la clé sont valides, le programme réutilise la clé existante. En cas de conflit, suivre la ligne **Installation différente détectée** du tableau de dépannage. Relancer Live et vérifier qu’une seule ligne de surface de contrôle utilise StudioLink.
 
-## Première installation
+## Installation rapide en 0.1.3
+
+1. Ouvrir Live une fois pour initialiser la bibliothèque, puis le fermer.
+2. Sur le PC, ouvrir **Studio Link Élève → Réglages → Installation rapide**. Cette option recherche la bibliothèque locale par défaut et prépare le dossier Remote Scripts. Si elle est absente, déplacée ou synchronisée, suivre la méthode manuelle avec un emplacement privé.
+3. Relancer Live. Dans **Réglages → Tempo & MIDI** ou **Link, Tempo & MIDI**, choisir **StudioLink** comme **Surface de contrôle**. Laisser **Entrée** et **Sortie** sur **Aucune**.
+
+## Première installation manuelle
 
 1. Dans Live, repérer l’emplacement réel de la **Bibliothèque utilisateur** dans les réglages de bibliothèque. Enregistrer ses projets et fermer Live.
 2. Dans cette bibliothèque, créer le dossier **Remote Scripts** s’il manque. Choisir un emplacement privé, local, non synchronisé. Vérifier notamment si *Documents* est redirigé vers OneDrive. Une clé individuelle sera écrite dans ce dossier. Ne jamais synchroniser, envoyer ou versionner cette clé.

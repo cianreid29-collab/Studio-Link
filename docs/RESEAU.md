@@ -2,16 +2,22 @@
 
 ## Premier essai à domicile
 
-Utilisez **Studio Link Professeur** sur le Mac Apple Silicon et **Studio Link Élève** sur le PC Windows x64, tous deux en version 0.1.1. Le rôle ne se choisit plus dans l’application. Si le professeur utilise un PC Windows x64, installez-y l’édition Professeur et remplacez l’adresse du Mac par celle de ce PC pour toutes les étapes.
+Utilisez **Studio Link Professeur** sur le Mac Apple Silicon et **Studio Link Élève** sur le PC Windows x64, tous deux en version 0.1.3. Le rôle ne se choisit plus dans l’application. Si le professeur utilise un PC Windows x64, installez-y l’édition Professeur et remplacez l’adresse du Mac par celle de ce PC pour toutes les étapes.
 
 1. Reliez les deux machines au même réseau privé de confiance. Évitez les réseaux invités qui isolent les appareils. Fermez les fenêtres contenant des informations personnelles avant de partager un écran.
 2. Sur le Mac professeur, ouvrez une séance en choisissant l’adresse IPv4 de l’interface Wi-Fi ou Ethernet reliée au PC. Si macOS demande l’accès au réseau local, autorisez Studio Link Professeur sur ce réseau. La réception des images du PC ne nécessite aucune permission de capture sur le Mac.
 3. Communiquez directement à l’élève l’adresse du Mac et le code affiché. Gardez le code privé. Il est valable cinq minutes et pour une seule tentative correctement authentifiée. Il change dès que la preuve de l’élève est validée, avant la décision du professeur.
 4. Sur le PC, indiquez un nom de poste non nominatif, l’adresse IPv4 du Mac et les 16 caractères du code. Majuscules et minuscules sont acceptées. Espaces et tirets sont facultatifs. Les caractères 0, 1, I et O sont exclus.
 5. Sur le Mac, vérifiez avec l’élève le nom du poste et l’adresse du PC. Acceptez uniquement la demande attendue dans les 60 secondes. En cas de doute, refusez la demande et renouvelez le code.
-6. Sur le PC, vérifiez que les partages sont désactivés à l’entrée. Essayez d’abord la demande d’aide. Autorisez ensuite chaque partage voulu depuis le PC. Vous pouvez quitter la séance à tout moment. Une nouvelle connexion exige un nouveau code et de nouvelles autorisations.
+6. Sur le PC, vérifiez que les partages sont désactivés à l’entrée. Essayez d’abord la demande d’aide. Autorisez ensuite chaque partage voulu depuis le PC. Vous pouvez quitter la séance à tout moment. En mode manuel, une nouvelle connexion exige un nouveau code. Dans tous les modes, les partages exigent de nouvelles autorisations.
 
 Pour chaque autre poste, recommencez avec le code en cours. Renouveler le code prévient de nouvelles demandes avec l’ancien code. Les demandes déjà authentifiées et les connexions acceptées restent valides. Refusez ou retirez séparément tout poste indésirable, ou fermez la séance.
+
+## Détection facultative
+
+Lors de la [préparation](SALLE.md), les deux profils conservent une clé individuelle dérivée de la connexion TLS authentifiée, chiffrée avec safeStorage. En mode associé, le professeur diffuse sur UDP 47382 toutes les quatre secondes une annonce par association, sans nom. Le poste vérifie la preuve HMAC et l’adresse source puis utilise un secret lié à la nouvelle séance pour la connexion TLS. La première association exige toujours une admission. En cas de perte du profil, refaire la préparation. Les horaires et le nombre d’annonces restent observables.
+
+Le [service mobile](MOBILE.md) utilise séparément HTTPS sur TCP 47383. Il est désactivé au démarrage. L’assistance RustDesk, si autorisée, a ses propres règles réseau et doit être arrêtée séparément.
 
 ## Diagnostic
 
@@ -30,10 +36,10 @@ N’ouvrez aucun port sur le routeur et ne désactivez pas le pare-feu. Un filtr
 
 ## Propriétés du transport
 
-- Le professeur ouvre un serveur sur une seule IPv4 locale. Le client accepte une adresse numérique privée, sans résolution de nom. Aucun serveur relais ou service de découverte ne participe à cet échange.
+- Le professeur ouvre un serveur sur une seule IPv4 locale. Le client accepte une adresse numérique privée, sans résolution de nom. Aucun serveur relais. Le mode manuel fonctionne sans découverte.
 - Chaque ouverture génère en mémoire une clé EC P-256 et un certificat autosigné SHA-256. Seul TLS 1.3 est accepté. Le certificat n’est rattaché à aucune autorité publique et n’est pas installé dans le système.
 - L’authentification mutuelle repose sur le code aléatoire de 80 bits. Chaque extrémité vérifie une preuve HMAC-SHA-256 calculée avec ce code et 32 octets de matériau exporté par TLS. Les libellés des deux rôles sont distincts et incluent la version du protocole. Une preuve copiée vers un autre canal TLS ne correspond plus. Le code lui-même ne passe pas sur le réseau. Une extrémité malveillante peut tenter des essais hors ligne sur une preuve. Il est important de conserver la génération aléatoire intégrale.
-- L’élève n’envoie le nom de poste qu’après vérification de la preuve du professeur. Les données applicatives sont bloquées jusqu’à acceptation. La connexion et ses droits ne sont jamais rétablis automatiquement.
+- L’élève n’envoie le nom de poste qu’après vérification de la preuve du professeur. Les données applicatives sont bloquées jusqu’à acceptation. Aucun droit de partage ne reprend automatiquement.
 - Les délais de négociation TLS et d’authentification applicative sont respectivement de 8 et 10 secondes côté serveur. Les deux postes envoient un signal de présence toutes les 3 secondes après admission. L’absence de signal pendant 10 secondes déclenche la fermeture lors du contrôle suivant. Le contrôle périodique s’exécute toutes les 500 ms lorsque la boucle d’événements est disponible.
 - Chaque trame contient un type sur un octet puis une longueur non signée sur quatre octets en ordre réseau. La direction, l’état, la taille et le débit sont vérifiés avant allocation du corps. JSON UTF-8 est limité à 512 Kio par trame. Les JPEG, uniquement de l’élève vers le professeur, sont limités à 2 Mio, 3 840 pixels par côté et 8 294 400 pixels au total. L’analyse des en-têtes borne les dimensions, le décodage reste confié à Chromium.
 - Chaque connexion dispose de plafonds de réception de 150 trames, 4 Mio de JSON, 20 images et 24 Mio de JPEG par seconde, avec une réserve initiale d’une seconde. En cas de saturation du tampon d’écriture, l’émetteur abandonne les images en excès. Un dépassement de débit à la réception ferme la connexion. Le serveur limite les connexions TCP simultanées à 24, y compris les négociations en attente.

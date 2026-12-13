@@ -1,6 +1,8 @@
 # Studio Link Élève · Windows x64
 
-**[Télécharger le ZIP Élève 0.1.1](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Eleve-Windows/Studio-Link-0.1.1-student-win32-x64.zip)**
+**[Préparer la salle et le démarrage automatique](../../docs/SALLE.md)** · **[Installer sur iPad et téléphone](../../docs/MOBILE.md)**
+
+**[Télécharger le ZIP Élève 0.1.3](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Eleve-Windows/Studio-Link-0.1.3-student-win32-x64.zip)**
 
 1. Dans l’Explorateur, choisir **Extraire tout**. Conserver les DLL et le dossier `resources` à côté du programme.
 2. Ouvrir `Studio Link Élève-win32-x64`, puis **Studio Link Élève.exe**.

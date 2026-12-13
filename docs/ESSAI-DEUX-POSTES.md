@@ -1,4 +1,4 @@
-# Fiche d’essai privé Mac et Windows · 0.1.1
+# Fiche d’essai privé Mac et Windows · 0.1.3
 
 Suivre les [instructions de lancement](../README.md). Utiliser Studio Link Professeur sur le Mac Apple Silicon et Studio Link Élève sur le PC Windows x64. Répéter le parcours avec un professeur sur Windows si un deuxième PC est disponible.
 
@@ -27,7 +27,9 @@ Relever les versions de macOS, Windows, Studio Link et Live, le type de liaison 
 | Coupure réseau, disparition du poste et réadmission sans droits | À faire | |
 | Link Audio sur réseau privé, réception du Main sur le Mac | À faire | |
 | Coupure audio dans Live sur le PC et disparition du signal sur le Mac | À faire | |
-| Après activation du démarrage à la connexion Windows dans l’édition Élève, icône visible, aucune fenêtre ni partage automatique | À faire | |
+| Après activation du démarrage à la connexion Windows dans l’édition Élève, icône visible hors séance, entrée automatique en mode associé sans partage | À faire | |
+| Aide et refus d’assistance depuis le bandeau, même fenêtre réduite | À faire | |
+| Consultation téléphone et commandes iPad, retrait des droits, fin de séance | À faire | |
 | Désactivation de l’agent et retrait du pont | À faire | |
 
 Interrompre l’essai si un partage commence sans accord, si l’indicateur disparaît pendant un envoi ou si le poste professeur agit sur une autre piste. Arrêter Studio Link sur le PC et couper le son dans Live. Relever uniquement l’étape, le message d’erreur expurgé et les versions utilisées.
