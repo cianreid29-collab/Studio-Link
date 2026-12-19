@@ -1,12 +1,12 @@
-# Créer et vérifier les applications Studio Link 0.1.3
+# Créer et vérifier les applications Studio Link 0.1.4
 
 **Studio Link Professeur** ouvre la salle. **Studio Link Élève** permet de rejoindre la salle, de demander de l’aide et d’autoriser les partages. Chaque application possède son propre profil. Les trois paquets contiennent Electron et les ressources visuelles. Seule l’édition Élève comprend les scripts Python du pont Ableton Live.
 
 | Poste | ZIP créé dans `release/` | Application dans le dossier décompressé |
 | --- | --- | --- |
-| Professeur sur Mac Apple Silicon | `Studio-Link-0.1.3-teacher-darwin-arm64.zip` | `Studio Link Professeur-darwin-arm64/Studio Link Professeur.app` |
-| Professeur sur Windows x64 | `Studio-Link-0.1.3-teacher-win32-x64.zip` | `Studio Link Professeur-win32-x64\Studio Link Professeur.exe` |
-| Élève sur Windows x64 | `Studio-Link-0.1.3-student-win32-x64.zip` | `Studio Link Élève-win32-x64\Studio Link Élève.exe` |
+| Professeur sur Mac Apple Silicon | `Studio-Link-0.1.4-teacher-darwin-arm64.zip` | `Studio Link Professeur-darwin-arm64/Studio Link Professeur.app` |
+| Professeur sur Windows x64 | `Studio-Link-0.1.4-teacher-win32-x64.zip` | `Studio Link Professeur-win32-x64\Studio Link Professeur.exe` |
+| Élève sur Windows x64 | `Studio-Link-0.1.4-student-win32-x64.zip` | `Studio Link Élève-win32-x64\Studio Link Élève.exe` |
 
 Ces versions d’essai privé n’ont ni certificat d’éditeur Windows, ni signature Apple Developer ID, ni notarisation. Respecter les décisions de sécurité de chaque système. Pour le Mac, [télécharger le ZIP vérifié sur macOS](../Applications/Professeur-Mac/) ou construire localement depuis les sources. Sous Windows, si l’exécution du ZIP extrait est bloquée, le [démarrage depuis les sources](../README.md) est possible si la politique du poste l’autorise.
 
@@ -21,7 +21,7 @@ La commande de fabrication locale produit le dossier et le ZIP intermédiaire in
 1. Choisir le ZIP correspondant au rôle du poste et vérifier son empreinte SHA-256 avec une valeur obtenue par un canal de confiance. La commande PowerShell suivante donne l’empreinte de l’édition Élève. Adapter le nom du fichier pour le professeur.
 
    ```powershell
-   Get-FileHash ".\Studio-Link-0.1.3-student-win32-x64.zip" -Algorithm SHA256
+   Get-FileHash ".\Studio-Link-0.1.4-student-win32-x64.zip" -Algorithm SHA256
    ```
 
 2. Dans l’Explorateur, utiliser **Extraire tout** vers un dossier stable et privé du compte. Conserver les DLL et `resources` à côté du programme. Ouvrir le dossier du rôle choisi, puis double-cliquer sur **Studio Link Élève.exe** ou **Studio Link Professeur.exe**. Le nom de l’édition Élève comporte deux accents. Aucun paramètre de lancement, installation Node.js ou Python système n’est requis.
@@ -41,7 +41,7 @@ Electron 45.7.0 déclare macOS 13 au minimum. Dans Terminal, sur le Mac de test,
 npm ci --ignore-scripts
 npm run pack:teacher:mac
 codesign --verify --deep --strict --verbose=2 "release/Studio Link Professeur-darwin-arm64/Studio Link Professeur.app"
-(cd release && shasum -a 256 -c Studio-Link-0.1.3-teacher-darwin-arm64.zip.sha256)
+(cd release && shasum -a 256 -c Studio-Link-0.1.4-teacher-darwin-arm64.zip.sha256)
 ```
 
 Le script appelle les outils macOS `codesign` et `ditto`. Il signe les exécutables imbriqués, les frameworks, les assistants et l’application avec une signature ad hoc locale, sans certificat personnel, puis vérifie la signature. Dans le Finder, copier `Studio Link Professeur.app` dans un emplacement stable et l’ouvrir. Autoriser le réseau local pour la séance. La réception de l’écran du PC ne nécessite aucune capture de l’écran du Mac.
@@ -110,8 +110,8 @@ Les archives amont d’Electron 45.7.0 ont été comparées à `node_modules/ele
 | `electron-v45.7.0-darwin-arm64.zip` | `6ccded869a1211225ae94258a0988429fe02aedbdafd979e09fb91c9445a01b3` |
 | `electron-v45.7.0-win32-x64.zip` | `911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82` |
 
-Les trois ZIP 0.1.3 contrôlés sous Linux ont passé la vérification CRC et SHA-256. La lecture des paquets a confirmé les architectures PE x64 et Mach-O arm64, les sept images de l’ICO intégrées aux exécutables Windows et l’ICNS du bundle Mac. Les noms de dossier et d’exécutable de l’édition Élève, y compris les accents, ont été vérifiés dans les métadonnées Windows et dans l’archive UTF-8. Le paquet Mac déclare uniquement l’accès au réseau local parmi les descriptions d’usage.
+Les trois ZIP 0.1.4 contrôlés sous Linux ont passé la vérification CRC et SHA-256. La lecture des paquets a confirmé les architectures PE x64 et Mach-O arm64, les sept images de l’ICO intégrées aux exécutables Windows et l’ICNS du bundle Mac. Les noms de dossier et d’exécutable de l’édition Élève, y compris les accents, ont été vérifiés dans les métadonnées Windows et dans l’archive UTF-8. Le paquet Mac déclare uniquement l’accès au réseau local parmi les descriptions d’usage.
 
 Les deux éditions Professeur ont le même ASAR et ne contiennent aucun script Python. Le paquet Élève a son propre manifeste et les deux scripts du pont. Sous Node.js, les contrôles ont chargé la logique de séance depuis chaque ASAR extrait, dans un répertoire isolé. Le rôle du manifeste a prévalu sur un argument de démarrage contradictoire. Les droits d’hébergement, d’installation, de capture et de lancement automatique ont été comparés au rôle prévu.
 
-Voir [le bilan des essais sur Mac et Windows](BILAN-0.1.3.md). La reconnexion du compte Windows reste à vérifier sur les machines du collège.
+Voir [le bilan des essais sur Mac et Windows](BILAN-0.1.4.md). La reconnexion du compte Windows reste à vérifier sur les machines du collège.

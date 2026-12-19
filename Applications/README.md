@@ -1,14 +1,14 @@
-# Télécharger Studio Link 0.1.3
+# Télécharger Studio Link 0.1.4
 
 Choisissez le poste. Pour le premier essai entre un Mac et un PC, prenez le premier et le troisième téléchargement.
 
 | Poste | Téléchargement | Démarrage |
 | --- | --- | --- |
-| Mac Apple Silicon · Professeur | [Application .app · 117 Mio](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Professeur-Mac/Studio-Link-0.1.3-professeur-mac.zip) | Décompresser puis glisser **Studio Link Professeur.app** dans **Applications**. [Guide Mac](Professeur-Mac/) |
-| Windows x64 · Professeur | [Application · 153 Mio](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Professeur-Windows/Studio-Link-0.1.3-teacher-win32-x64.zip) | Extraire tout, puis ouvrir **Studio Link Professeur.exe** |
-| Windows x64 · Élève | [Application · 153 Mio](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Eleve-Windows/Studio-Link-0.1.3-student-win32-x64.zip) | Extraire tout, puis ouvrir **Studio Link Élève.exe** |
+| Mac Apple Silicon · Professeur | [Application .app · 117 Mio](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Professeur-Mac/Studio-Link-0.1.4-professeur-mac.zip) | Décompresser puis glisser **Studio Link Professeur.app** dans **Applications**. [Guide Mac](Professeur-Mac/) |
+| Windows x64 · Professeur | [Application · 153 Mio](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Professeur-Windows/Studio-Link-0.1.4-teacher-win32-x64.zip) | Extraire tout, puis ouvrir **Studio Link Professeur.exe** |
+| Windows x64 · Élève | [Application · 153 Mio](https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Eleve-Windows/Studio-Link-0.1.4-student-win32-x64.zip) | Extraire tout, puis ouvrir **Studio Link Élève.exe** |
 
-Les exécutables Windows sont des versions d’essai non signées. L’application Mac a une signature ad hoc et n’est pas notariée par Apple. macOS peut en bloquer le premier lancement. Le [bilan des tests](../docs/BILAN-0.1.3.md) précise les limites de validation sur les machines réelles.
+Les exécutables Windows sont des versions d’essai non signées. L’application Mac a une signature ad hoc et n’est pas notariée par Apple. macOS peut en bloquer le premier lancement. Le [bilan des tests](../docs/BILAN-0.1.4.md) précise les limites de validation sur les machines réelles.
 
 **[Préparer la salle et le démarrage automatique](../docs/SALLE.md)** · **[Installer sur iPad et téléphone](../docs/MOBILE.md)**
 

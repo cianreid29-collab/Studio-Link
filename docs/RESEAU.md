@@ -2,7 +2,7 @@
 
 ## Premier essai à domicile
 
-Utilisez **Studio Link Professeur** sur le Mac Apple Silicon et **Studio Link Élève** sur le PC Windows x64, tous deux en version 0.1.3. Le rôle ne se choisit plus dans l’application. Si le professeur utilise un PC Windows x64, installez-y l’édition Professeur et remplacez l’adresse du Mac par celle de ce PC pour toutes les étapes.
+Utilisez **Studio Link Professeur** sur le Mac Apple Silicon et **Studio Link Élève** sur le PC Windows x64, tous deux en version 0.1.4. Le rôle ne se choisit plus dans l’application. Si le professeur utilise un PC Windows x64, installez-y l’édition Professeur et remplacez l’adresse du Mac par celle de ce PC pour toutes les étapes.
 
 1. Reliez les deux machines au même réseau privé de confiance. Évitez les réseaux invités qui isolent les appareils. Fermez les fenêtres contenant des informations personnelles avant de partager un écran.
 2. Sur le Mac professeur, ouvrez une séance en choisissant l’adresse IPv4 de l’interface Wi-Fi ou Ethernet reliée au PC. Si macOS demande l’accès au réseau local, autorisez Studio Link Professeur sur ce réseau. La réception des images du PC ne nécessite aucune permission de capture sur le Mac.

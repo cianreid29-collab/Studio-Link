@@ -1,4 +1,4 @@
-# Architecture de Studio Link 0.1.3
+# Architecture de Studio Link 0.1.4
 
 Les deux applications partagent le même code. Leurs rôles, leurs profils et leurs actions autorisées sont distincts. Les quatre documents de référence annoncés et les tokens originaux n’étaient pas accessibles. Les limites de temps et de débit sont des choix de cette version.
 
@@ -46,7 +46,7 @@ Le premier démarrage de capture est limité à 10 secondes. Le professeur retir
 
 - Aucun compte Studio Link. L’application n’implémente ni télémétrie, ni journal des images, du son ou des Sets, ni enregistrement de séance. Les codes et les droits restent en mémoire. Les images reçues sont remplacées et leurs URL locales révoquées. Chromium et le système peuvent conserver des caches techniques, des fichiers d’incident ou des données en mémoire virtuelle.
 - L’installation du pont crée une clé dans le dossier utilisateur de Live. Studio Link Élève conserve sa copie chiffrée via Electron safeStorage dans `%APPDATA%\studio-link-student\live-key.bin` par défaut. En cas d’indisponibilité, elle reste en mémoire pour le lancement courant. **Oublier la clé** ne supprime pas le pont ni sa clé dans le dossier utilisateur. La désinstallation est décrite dans le guide du pont. Sous Windows, les droits du compte et les ACL du dossier restent déterminants.
-- Le lancement automatique est facultatif et réservé à l’édition Élève empaquetée sous Windows. Il inscrit l’application dans les éléments de connexion du compte. L’icône apparaît à la connexion et la fenêtre se montre lorsqu’une séance est rejointe automatiquement. Les associations chiffrées résident dans classroom.bin. Voir [SALLE.md](SALLE.md) pour le bandeau, les prérequis et les limites de RustDesk. Le service [mobile](MOBILE.md) est facultatif et local.
+- Le lancement automatique est facultatif et réservé à l’édition Élève empaquetée sous Windows. Il inscrit l’application dans les éléments de connexion du compte. L’icône apparaît à la connexion et le bandeau signale la séance sans ramener la fenêtre principale au premier plan. Les associations chiffrées résident dans classroom.bin. Voir [SALLE.md](SALLE.md) pour le bandeau, les prérequis et les limites de RustDesk. Le service [mobile](MOBILE.md) est facultatif et local.
 - Le système suppose des postes et un réseau de confiance. Les noms et les adresses IP ne prouvent pas l’identité civile. Un professeur admis peut photographier ce qu’il voit. Un autre logiciel ayant accès à la clé locale peut communiquer avec le pont. Le protocole local du pont est authentifié sans chiffrement. Le protocole applicatif sur TLS n’a pas bénéficié d’un audit indépendant.
 - L’aperçu privé de livraison est un service séparé et facultatif. Il ne fait pas partie du programme empaqueté. Il expose une liste fixe de livrables et la démo, sans connexion à une séance, sans capture et sans accès à un dossier arbitraire. Ne pas le mettre sur un serveur public.
 

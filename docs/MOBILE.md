@@ -1,10 +1,10 @@
-# Studio Link sur iPad et téléphone · 0.1.3
+# Studio Link sur iPad et téléphone · 0.1.4
 
 L’application web s’ajoute à l’écran d’accueil. Le Mac ou PC professeur reste allumé avec la salle ouverte. L’iPad et le téléphone peuvent consulter deux postes différents en même temps. Prévenir les élèves et utiliser uniquement des appareils autorisés et verrouillables. Un compteur côté élève signale les appareils mobiles associés.
 
 ## Première installation
 
-Le service informatique doit d’abord préparer le certificat décrit plus bas. Utiliser la version 0.1.3 sur tous les postes.
+Le service informatique doit d’abord préparer le certificat décrit plus bas. Utiliser la version 0.1.4 sur tous les postes.
 
 1. Sur le professeur, ouvrir une séance. Dans la barre latérale, choisir **Tablette et téléphone → Code commandes**. Garder cette fenêtre privée et hors vidéoprojecteur.
 2. Sur l’iPad, ouvrir dans Safari l’adresse HTTPS affichée, port compris. En cas d’alerte de certificat, arrêter et contacter le service informatique.

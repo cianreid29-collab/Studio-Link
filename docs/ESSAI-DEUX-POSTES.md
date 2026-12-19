@@ -1,4 +1,4 @@
-# Fiche d’essai privé Mac et Windows · 0.1.3
+# Fiche d’essai privé Mac et Windows · 0.1.4
 
 Suivre les [instructions de lancement](../README.md). Utiliser Studio Link Professeur sur le Mac Apple Silicon et Studio Link Élève sur le PC Windows x64. Répéter le parcours avec un professeur sur Windows si un deuxième PC est disponible.
 
