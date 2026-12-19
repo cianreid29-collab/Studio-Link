@@ -1,11 +1,11 @@
 # A distribuer avec le ZIP officiel, dans le contexte du compte destinataire.
 # Aucun droit eleve. Aucune inscription au demarrage ni modification de Live.
 [CmdletBinding()]
-param([string]$Archive = (Join-Path $PSScriptRoot 'Studio-Link-0.1.3-student-win32-x64.zip'))
+param([string]$Archive = (Join-Path $PSScriptRoot 'Studio-Link-0.1.4-student-win32-x64.zip'), [switch]$Telecharger)
 $ErrorActionPreference = 'Stop'
-$expected = '088462b343daf0b68b335be0d80e6ff74200771bfe6aa1f511c87003857f3d40'
+$expected = 'bdd7d9e9034dac92b3c37ab0c0bf9416b6d8c83e45b067a956b676a2ceac0784'
 $root = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'StudioLink'
-$destination = Join-Path $root 'Eleve-0.1.3'
+$destination = Join-Path $root 'Eleve-0.1.4'
 $title = 'Studio Link ' + [char]0xC9 + 'l' + [char]0xE8 + 've'
 $relative = "$title-win32-x64\$title.exe"
 $program = Join-Path $destination $relative
@@ -14,7 +14,12 @@ if (-not (Test-Path -LiteralPath $destination)) {
     New-Item -ItemType Directory -Path $stage -Force | Out-Null
     try {
         $copy = Join-Path $stage 'StudioLink.zip'
-        Copy-Item -LiteralPath $Archive -Destination $copy
+        if ($Telecharger) {
+            $url = 'https://media.githubusercontent.com/media/cianreid29-collab/Studio-Link/dev/Applications/Eleve-Windows/Studio-Link-0.1.4-student-win32-x64.zip'
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $copy
+        } else {
+            Copy-Item -LiteralPath $Archive -Destination $copy
+        }
         if ((Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash -ne $expected) {
             throw 'ZIP incorrect. Utiliser le lien direct du dossier Eleve-Windows sur GitHub.'
         }

@@ -60,9 +60,13 @@ try {
   await button(bar, 'Options pour Studio Link').click()
   await bar.getByText('Demander de l’aide', { exact: true }).click()
   await prof.locator('.station.raised').click()
+  assert.equal((await prof.evaluate(() => window.studio.act({ type: 'support' }))).ok, false)
   await button(prof, 'Demander le contrôle').click()
   await button(bar, 'Refuser la demande de contrôle').click()
   await prof.getByText('Demande refusée').waitFor()
+  assert.equal((await prof.evaluate(() => window.studio.act({ type: 'support' }))).ok, false)
+  await button(prof, 'Accuser réception').click()
+  await pc.getByText('Le professeur a vu votre demande').waitFor()
   console.log('Redémarrage, nouvelle séance détectée, aucun partage, aide reçue.')
 } finally {
   for (const app of apps.reverse()) await app.close()
