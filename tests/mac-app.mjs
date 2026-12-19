@@ -11,6 +11,7 @@ const app = await electron.launch({
   timeout: 30000,
 })
 try {
+  assert.equal(await app.evaluate(({ app }) => app.getVersion()), '0.1.4')
   assert.equal(await app.evaluate(({ app }) => app.isPackaged), true)
   const page = await app.firstWindow()
   const button = (name) => page.getByRole('button', { name, exact: true })

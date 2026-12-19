@@ -1,3 +1,6 @@
+import { spawn } from 'node:child_process'
+import { hostname } from 'node:os'
+import { assistanceTarget } from './assistance.js'
 import { openMobile } from './mobile.js'
 import { listen, rosterSchema } from './classroom.js'
 import { renameSync } from 'node:fs'
@@ -54,7 +57,7 @@ let bar: BrowserWindow | undefined
 let tray: Tray
 let closing = false
 let key = ''
-let announced = false
+const suggestedName = hostname().split('.')[0]?.slice(0, 40)
 let trayStatus = ''
 let choices: DesktopCapturerSource[] = []
 let permit: { source: DesktopCapturerSource; epoch: number; expires: number; used: boolean } | undefined
@@ -145,13 +148,12 @@ function render(s: State) {
     // Une séance avec capture doit rester active même si l’élève réduit sa fenêtre.
     if (student && win.webContents.getBackgroundThrottling() === s.screen)
       win.webContents.setBackgroundThrottling(!s.screen)
-    win.webContents.send('state', mobile ? { ...s, mobile: mobile.info() } : s)
+    win.webContents.send(
+      'state',
+      student ? { ...s, suggestedName } : mobile ? { ...s, mobile: mobile.info() } : s,
+    )
   }
-  if (student && s.phase === 'connected' && !announced) {
-    announced = true
-    if (s.automatic) show()
-  }
-  if (s.phase === 'idle') announced = false
+  // A login launch keeps the visible session bar without stealing focus from Live.
   displayTray(s)
   if (!alive(bar)) return
   if (s.phase === 'connected') {
@@ -301,26 +303,30 @@ function validCapture() {
     !runtime.state.screen
   )
 }
-// Only a local click can open this installed application. No network arguments.
+// Both launches require a local click and confirmation.
 let supportPending = false
 async function support() {
   const s = runtime.state
   const epoch = runtime.epoch
   if (supportPending || (student ? s.phase !== 'connected' : !s.focus))
     throw new Error('Choisissez un poste connecté.')
+  const target = student ? null : assistanceTarget(s)
+  const revision = revocation
   supportPending = true
   try {
     const path = isMac
-      ? '/Applications/RustDesk.app'
+      ? '/Applications/RustDesk.app/Contents/MacOS/RustDesk'
       : isWin
         ? 'C:\\Program Files\\RustDesk\\rustdesk.exe'
         : ''
     const installed = path && existsSync(path)
     const detail = student
-      ? 'Vérifie avec M. Reid en personne. Les partages Studio Link vont s’arrêter. Dans RustDesk, accepte uniquement sa demande, sans communiquer de mot de passe. Coupe le contrôle dans RustDesk, même si la séance se termine.'
-      : 'Après accord de l’élève, saisis dans RustDesk l’adresse locale du poste (' +
-        s.stations.find((p) => p.id === s.focus)?.ip +
-        '). L’élève confirme dans RustDesk. Ferme la connexion dans RustDesk à la fin.'
+      ? 'Vérifie avec M. Reid en personne. Tu restes dans la séance. L’image et Live vont s’arrêter pour protéger tes informations. Dans RustDesk, accepte uniquement sa demande, sans communiquer de mot de passe. Coupe le contrôle dans RustDesk, même si la séance se termine.'
+      : 'Demander une connexion à ' +
+        target?.name +
+        ' (' +
+        target?.ip +
+        ') ? L’élève confirme dans RustDesk. Fermez la connexion dans RustDesk à la fin.'
     const result = await dialog.showMessageBox(student ? bar! : win, {
       type: 'question',
       message: installed
@@ -333,12 +339,39 @@ async function support() {
       cancelId: 0,
       defaultId: 0,
     })
-    if (!installed || result.response !== 1 || epoch !== runtime.epoch || s.focus !== runtime.state.focus)
+    if (epoch !== runtime.epoch || s.focus !== runtime.state.focus || revision !== revocation) return
+    if (!installed || result.response !== 1) {
+      if (student && runtime.state.assistance === 'requested') await runtime.act({ type: 'decline' })
       return
-    if (student) stop()
+    }
+    if (target) {
+      const current = assistanceTarget(runtime.state)
+      if (current.id !== target.id || current.ip !== target.ip) return
+      await new Promise<void>((resolve, reject) => {
+        const child = spawn(path, ['--connect', current.ip, '--request-approval'], {
+          stdio: 'ignore',
+          shell: false,
+        })
+        child.once('error', () => reject(Error('Ouverture impossible. Vérifiez RustDesk.')))
+        child.once('spawn', () => {
+          child.unref()
+          resolve()
+        })
+      })
+      if (epoch === runtime.epoch)
+        runtime.notice('Demande envoyée à RustDesk. L’élève doit encore confirmer.')
+      return
+    }
+    stop()
+    const afterStop = revocation
     const error = await shell.openPath(path)
-    if (error) throw new Error('Impossible d’ouvrir RustDesk.')
-    if (student && epoch === runtime.epoch) await runtime.act({ type: 'support' })
+    if (epoch !== runtime.epoch || afterStop !== revocation) return
+    if (error) {
+      if (runtime.state.assistance === 'requested') await runtime.act({ type: 'decline' })
+      throw new Error('Impossible d’ouvrir RustDesk.')
+    }
+    await runtime.act({ type: 'support' })
+    runtime.notice('Toujours connecté à la séance. Terminez l’intervention dans RustDesk.')
   } finally {
     supportPending = false
   }

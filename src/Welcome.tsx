@@ -22,7 +22,9 @@ import { useEntrance, Wave } from './Motion'
 
 function Form({ host, back }: { host: boolean; back: () => void }) {
   const { s, act, notice } = useStudio()
-  const [name, setName] = useState(host ? 'Salle de musique' : (s.paired?.[0] ?? 'PC 01'))
+  const [name, setName] = useState(
+    host ? 'Salle de musique' : (s.paired?.[0] ?? s.suggestedName ?? 'PC 01'),
+  )
   const [mode, setMode] = useState<'manual' | 'auto' | 'setup'>(
     host && s.paired?.length ? 'auto' : 'manual',
   )

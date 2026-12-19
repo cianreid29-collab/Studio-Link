@@ -120,6 +120,7 @@ export interface Station extends Identity {
   data: Live | null
 }
 export interface State {
+  suggestedName?: string
   mobileCount?: number
   assistance?: Station['assistance']
   mobile?: {

@@ -44,6 +44,17 @@ export class Session {
   private writing = false
   private lastWrite = 0
   private noticeId = 0
+  private supportExpiry?: ReturnType<typeof setTimeout>
+  private setAssistance(assistance: State['assistance']) {
+    clearTimeout(this.supportExpiry)
+    this.update({ assistance })
+    this.status()
+    if (assistance)
+      this.supportExpiry = setTimeout(
+        () => this.setAssistance(undefined),
+        assistance === 'declined' ? 15000 : 60000,
+      )
+  }
   private stopAds?: () => void
   private offered = new Set<string>()
   private enroll = false
@@ -131,6 +142,7 @@ export class Session {
   }
   leave(reason = '') {
     ++this.generation
+    clearTimeout(this.supportExpiry)
     this.stopAds?.()
     this.stopAds = undefined
     this.tickets.clear()
@@ -233,7 +245,7 @@ export class Session {
           onMessage: (peer, msg) => {
             if (current()) this.fromStudent(peer, msg)
           },
-          onClose: (peer) => {
+          onClose: (peer, reason) => {
             if (!current()) return
             this.offered.delete(peer.id)
             this.peers.delete(peer.id)
@@ -243,7 +255,7 @@ export class Session {
               stations: this.state.stations.filter((p) => p.id !== peer.id),
               focus: this.state.focus === peer.id ? null : this.state.focus,
             })
-            this.notice(peer.name + ' a quitté la séance.')
+            this.notice(peer.name + ' · ' + reason)
           },
           onError: (msg) => {
             if (current()) this.leave(msg)
@@ -372,8 +384,7 @@ export class Session {
       this.update({ mobileCount: m.count })
     } else if (m.type === 'requestSupport') {
       if (!this.state.assistance) {
-        this.update({ assistance: 'requested' })
-        this.status()
+        this.setAssistance('requested')
       }
     } else if (m.type === 'seen') {
       if (this.state.help === 'asked') {
@@ -547,12 +558,10 @@ export class Session {
         this.update({ screen: false })
         break
       case 'decline':
-        requireState(this.state.assistance === 'requested')
-        this.update({ assistance: 'declined' })
-        break
+        requireState(this.state.assistance === 'requested' || this.state.assistance === 'ready')
+        return this.setAssistance('declined')
       case 'support':
-        this.update({ assistance: 'ready' })
-        break
+        return this.setAssistance('ready')
       case 'help':
         this.update({ help: a.enabled ? 'asked' : 'none' })
         break

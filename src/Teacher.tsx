@@ -77,7 +77,7 @@ function Feed({ item }: { item: Station }) {
     return (
       <span className="offline">
         <MonitorOff />
-        Écran non partagé
+        {item.assistance === 'ready' ? 'Poste connecté · Image arrêtée pour RustDesk' : 'Écran non partagé'}
       </span>
     )
   if (demo) return <DemoScreen seed={Number(item.id)} />
@@ -383,7 +383,7 @@ function Detail({ p }: { p: Station }) {
                     : p.assistance === 'declined'
                       ? 'Demande refusée'
                       : p.assistance === 'ready'
-                        ? 'RustDesk ouvert côté élève'
+                        ? 'Accord temporaire · 1 min maximum'
                         : 'Écran en lecture seule'}
                 </span>
                 {!p.assistance && (
@@ -395,7 +395,7 @@ function Detail({ p }: { p: Station }) {
                 {p.assistance === 'ready' && (
                   <button className="btn primary" onClick={() => act({ type: 'support' })}>
                     <MousePointer2 />
-                    Ouvrir RustDesk
+                    Connecter RustDesk
                   </button>
                 )}
               </>

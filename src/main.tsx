@@ -66,9 +66,12 @@ function Indicator() {
                 ? 'Aide demandée · Annuler'
                 : 'Demande vue · Retirer'}
           </button>
-          <button className="btn" onClick={() => send({ type: 'support' })}>
+          <button
+            className="btn"
+            onClick={() => send({ type: s.assistance === 'ready' ? 'decline' : 'support' })}
+          >
             <MousePointer2 />
-            Donner le contrôle à M. Reid…
+            {s.assistance === 'ready' ? 'Retirer l’invitation' : 'Assistance avec M. Reid…'}
           </button>
           <div role="status">
             {error ||
@@ -76,6 +79,8 @@ function Indicator() {
                 <button className="btn danger" onClick={() => send({ type: 'decline' })}>
                   Refuser la demande de contrôle
                 </button>
+              ) : s.assistance === 'ready' ? (
+                'Fermer le contrôle dans RustDesk séparément.'
               ) : (
                 'Contrôle à confirmer et arrêter dans RustDesk.'
               ))}
@@ -101,13 +106,15 @@ function Indicator() {
                   ? 'Écran partagé'
                   : s.live
                     ? 'Live partagé'
-                    : asked
-                      ? 'Demande de contrôle'
-                      : s.help === 'asked'
-                        ? 'Aide demandée'
-                        : s.help === 'seen'
-                          ? 'Demande vue'
-                          : 'Options pour Studio Link'}
+                    : s.assistance === 'ready'
+                      ? 'Connecté · RustDesk'
+                      : asked
+                        ? 'Demande de contrôle'
+                        : s.help === 'asked'
+                          ? 'Aide demandée'
+                          : s.help === 'seen'
+                            ? 'Demande vue'
+                            : 'Options pour Studio Link'}
             {asked && active && <small>Demande de contrôle</small>}
             {!!s.mobileCount && !(asked && active) && (
               <small>Prof · {s.mobileCount} mobile(s) relié(s)</small>

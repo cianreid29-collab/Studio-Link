@@ -348,3 +348,66 @@ test(
     await until('lecture seule restaurée', () => !!station()?.data && !station()?.writable)
   },
 )
+
+test(
+  'assistance acceptée : la coupure des partages conserve le poste, la sélection et l’aide',
+  options,
+  async (t) => {
+    const { teacher, student, station, join, admit, frames } = await setup(t)
+    const id = await join()
+    await admit(id)
+    await teacher.act({ type: 'focus', id })
+    await student.act({ type: 'screenReady' })
+    student.sendImage(jpeg)
+    await until('écran visible', () => frames.length === 1)
+    await teacher.act({ type: 'requestSupport', id })
+    await until('demande reçue', () => student.state.assistance === 'requested')
+    // Même séquence que dans le processus principal, sans lancer de logiciel tiers.
+    student.stop()
+    await student.act({ type: 'support' })
+    await until('assistance acceptée', () => station()?.assistance === 'ready')
+    assert.equal(station().screen, false)
+    assert.equal(station().live, false)
+    assert.equal(station().writable, false)
+    assert.equal(teacher.state.focus, id)
+    assert.equal(station().id, id)
+    assert.equal(student.state.phase, 'connected')
+    await student.act({ type: 'help', enabled: true })
+    await until('aide après acceptation', () => station()?.help === 'asked')
+    await teacher.act({ type: 'seen', id })
+    await until('réponse du professeur', () => student.state.help === 'seen')
+    await student.act({ type: 'screenReady' })
+    student.sendImage(jpeg)
+    await until('nouveau partage volontaire', () => frames.length === 2)
+    assert.equal(station().id, id)
+  },
+)
+
+test('RustDesk ne cible que le poste autorisé et sélectionné sur le réseau privé', async () => {
+  const { assistanceTarget } = await import('../electron/assistance.js')
+  const { emptyState } = await import('../shared/model.js')
+  const p = {
+    id: 'id',
+    ip: '192.168.10.31',
+    name: 'PC',
+    screen: false,
+    live: false,
+    help: 'none',
+    data: null,
+    assistance: 'ready',
+    writable: false,
+  } as const
+  const room = {
+    ...emptyState,
+    phase: 'hosting' as const,
+    focus: p.id,
+    expires: Date.now() + 60000,
+    stations: [p],
+  }
+  assert.equal(assistanceTarget(room).ip, p.ip)
+  for (const ip of ['127.0.0.1', '8.8.8.8', '--password', '192.168.10.31:443'])
+    assert.throws(() => assistanceTarget({ ...room, stations: [{ ...p, ip }] }))
+  assert.throws(() => assistanceTarget({ ...room, focus: null }))
+  assert.throws(() => assistanceTarget({ ...room, expires: 0 }))
+  assert.throws(() => assistanceTarget({ ...room, stations: [{ ...p, assistance: 'declined' }] }))
+})
